@@ -1,0 +1,115 @@
+# Blitz: B2B company, people, work email, and US phone data.
+# Tested live on 2026-12-20 on the Start plan.
+
+name = "Blitz"
+kinds = ["data"]
+site = "https://www.blitz-api.ai"
+docs = "https://docs.blitz-api.ai"
+tested = "2026-12-20"
+base_url = "https://api.blitz-api.ai"
+key_env = "BLITZ_API_KEY"
+headers = { "x-api-key" = "{{key}}" }
+# The limit is per endpoint, per second (GET /v2/account/key-info says which).
+rate_per_second = 10
+max_workers = 10
+default_workers = 8
+cost_per_hit = 0.0
+pricing = "plan"
+billing = "A monthly plan with a record allowance, so a call costs nothing extra. A miss uses no record."
+# Most answers carry found: true or false, with a 200 either way.
+found = "found"
+
+[actions.company_linkedin]
+doc = "A company's LinkedIn page and name from its website domain. The first step when a list has only websites."
+job = "company_linkedin"
+path = "/v2/enrichment/domain-to-linkedin"
+inputs = ["domain"]
+clean = { domain = "domain" }
+json = { domain = "{{domain}}" }
+value = "company_linkedin_url"
+fields = { name = "company_name" }
+
+[actions.company]
+doc = "A company's profile from its LinkedIn page: industry, size, headcount, headquarters, domain, founding year."
+job = "company"
+path = "/v2/enrichment/company"
+inputs = ["company_linkedin_url"]
+clean = { company_linkedin_url = "linkedin" }
+json = { company_linkedin_url = "{{company_linkedin_url}}" }
+value = "company.name"
+fields = { domain = "company.domain", website = "company.website", industry = "company.industry", size = "company.size", employees = "company.employees_on_linkedin", revenue = "company.revenue_range", founded = "company.founded_year", type = "company.type", country = "company.hq.country_code", city = "company.hq.city", about = "company.about" }
+
+[actions.company_match]
+doc = "A company's LinkedIn page from its name or domain. Only a confident match fills the cell; an ambiguous one stays empty."
+job = "company_linkedin"
+path = "/v2/identity/company-match"
+optional = ["company_name", "domain", "location"]
+clean = { domain = "domain" }
+json = { company_name = "{{company_name}}", company_domain = "{{domain}}", location = "{{location}}" }
+found = "status"
+found_is = "matched"
+value = "match.linkedin_url"
+fields = { name = "match.name", domain = "match.domain", confidence = "match.confidence" }
+
+[actions.person]
+doc = "A person's profile from their LinkedIn URL: headline, current title and company, location."
+job = "person"
+path = "/v2/enrichment/person"
+inputs = ["linkedin_url"]
+clean = { linkedin_url = "linkedin" }
+json = { person_linkedin_url = "{{linkedin_url}}" }
+value = "person.full_name"
+fields = { first_name = "person.first_name", last_name = "person.last_name", headline = "person.headline", title = "person.experiences.0.job_title", company = "person.experiences.0.company_name", company_domain = "person.experiences.0.company_domain", country = "person.location.country_code", city = "person.location.city" }
+
+[actions.person_match]
+doc = "A person's LinkedIn URL from their name and company. Only a confident match fills the cell."
+job = "linkedin_url"
+path = "/v2/identity/person-match"
+inputs = ["last_name"]
+optional = ["first_name", "company_name", "domain", "company_linkedin_url", "job_title", "location"]
+clean = { domain = "domain", company_linkedin_url = "linkedin" }
+json = { last_name = "{{last_name}}", first_name = "{{first_name}}", company_name = "{{company_name}}", company_domain = "{{domain}}", company_linkedin_url = "{{company_linkedin_url}}", job_title = "{{job_title}}", location = "{{location}}" }
+found = "status"
+found_is = "matched"
+value = "match.linkedin_url"
+fields = { full_name = "match.full_name", title = "match.job_title", company = "match.company_name", confidence = "match.confidence" }
+
+[actions.work_email]
+doc = "A verified work email from a LinkedIn profile URL. A miss uses no record."
+job = "work_email"
+path = "/v2/enrichment/email"
+inputs = ["linkedin_url"]
+clean = { linkedin_url = "linkedin" }
+json = { person_linkedin_url = "{{linkedin_url}}" }
+value = "email"
+
+[actions.phone]
+doc = "A mobile or direct phone number from a LinkedIn profile URL. United States only."
+job = "phone"
+path = "/v2/enrichment/phone"
+inputs = ["linkedin_url"]
+clean = { linkedin_url = "linkedin" }
+json = { person_linkedin_url = "{{linkedin_url}}" }
+value = "phone"
+
+[actions.email_to_person]
+doc = "Who is behind a work email: their LinkedIn URL, name, title, and company."
+job = "linkedin_url"
+path = "/v2/enrichment/email-to-person"
+inputs = ["email"]
+clean = { email = "email" }
+json = { email = "{{email}}" }
+value = "person.linkedin_url"
+fields = { full_name = "person.full_name", headline = "person.headline", title = "person.experiences.0.job_title", company = "person.experiences.0.company_name" }
+
+[actions.best_contact]
+doc = "The best person at a company for your titles, tried in order: titles first, then fallback_titles. Comma separated; exclude_titles applies to titles only."
+job = "best_contact"
+path = "/v2/search/waterfall-icp-keyword"
+inputs = ["company_linkedin_url", "titles"]
+optional = ["fallback_titles", "exclude_titles"]
+clean = { company_linkedin_url = "linkedin" }
+json = { company_linkedin_url = "{{company_linkedin_url}}", max_results = 1, cascade = [ { include_title = "{{titles:list}}", exclude_title = "{{exclude_titles:list}}" }, { include_title = "{{fallback_titles:list}}" } ] }
+found = "results_length"
+value = "results.0.person.linkedin_url"
+fields = { full_name = "results.0.person.full_name", first_name = "results.0.person.first_name", last_name = "results.0.person.last_name", title = "results.0.person.experiences.0.job_title", headline = "results.0.person.headline", tier = "results.0.icp" }

@@ -1,0 +1,64 @@
+# Icypeas: email finder, company and profile URL finder.
+# Tested live on 2026-12-20 with a 50-credit account.
+
+name = "Icypeas"
+kinds = ["data"]
+site = "https://www.icypeas.com"
+docs = "https://api-doc.icypeas.com"
+tested = "2026-12-20"
+base_url = "https://app.icypeas.com/api"
+key_env = "ICYPEAS_API_KEY"
+# The key alone, no "Bearer".
+headers = { Authorization = "{{key}}" }
+rate_per_second = 2
+max_workers = 8
+default_workers = 4
+cost_per_hit = 0.0
+pricing = "credits"
+billing = "Prepaid credits: 1 per email or URL found, nothing for a miss. Set cost_per_hit to what a credit costs you so the run's cap counts them."
+# A bad input comes back as a 200 with success false and validationErrors.
+error = "validationErrors"
+
+[actions.email]
+doc = "A work email from a first name, last name, and the company's website or name (the website finds more). certainty: ultra_sure or very_sure is safe, probable usually is."
+job = "work_email"
+path = "/email-search"
+inputs = ["first_name", "last_name", "company"]
+json = { firstname = "{{first_name}}", lastname = "{{last_name}}", domainOrCompany = "{{company}}" }
+found = "items.0.status"
+found_is = ["FOUND", "DEBITED"]
+value = "items.0.results.emails.0.email"
+fields = { certainty = "items.0.results.emails.0.certainty", mx = "items.0.results.emails.0.mxProvider" }
+
+[actions.email.poll]
+# The search answers with an id; the result is read until it is done.
+# The read endpoint allows 30 calls a minute.
+id = "item._id"
+path = "/bulk-single-searchs/read"
+json = { id = "{{id}}" }
+status = "items.0.status"
+pending = ["NONE", "SCHEDULED", "IN_PROGRESS"]
+every = 3
+max_wait = 180
+rate_per_second = 0.5
+
+[actions.company_linkedin]
+doc = "A company's LinkedIn page from its name or website."
+job = "company_linkedin"
+path = "/url-search/company"
+inputs = ["company"]
+json = { companyOrDomain = "{{company}}" }
+found = "status"
+found_is = "FOUND"
+value = "result"
+
+[actions.profile_url]
+doc = "A person's LinkedIn URL from their name and their company or job title."
+job = "linkedin_url"
+path = "/url-search/profile"
+inputs = ["first_name", "last_name"]
+optional = ["company", "job_title"]
+json = { firstname = "{{first_name}}", lastname = "{{last_name}}", companyOrDomain = "{{company}}", jobTitle = "{{job_title}}" }
+found = "status"
+found_is = "FOUND"
+value = "result"

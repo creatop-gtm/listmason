@@ -1,0 +1,49 @@
+# Hunter: email finder and company data. Tested live on 2026-12-20 on the free plan.
+
+name = "Hunter"
+kinds = ["data"]
+site = "https://hunter.io"
+docs = "https://hunter.io/api-documentation/v2"
+tested = "2026-12-20"
+base_url = "https://api.hunter.io/v2"
+key_env = "HUNTER_API_KEY"
+# Hunter allows 15 calls a second and 500 a minute.
+rate_per_second = 8
+max_workers = 8
+default_workers = 4
+cost_per_hit = 0.0
+pricing = "credits"
+billing = "Credits: 1 per email found (the free plan has 50 a month); a miss is free. Set cost_per_hit to what a credit costs you so the run's cap counts them."
+
+[actions.email]
+doc = "A work email from a first and last name and the company's domain. On a catch-all domain Hunter can return a pattern it guessed for anyone, real or not: read provenance (inferred means guessed) and status, and verify before sending."
+job = "work_email"
+method = "GET"
+path = "/email-finder"
+inputs = ["first_name", "last_name", "domain"]
+clean = { domain = "domain" }
+params = { first_name = "{{first_name}}", last_name = "{{last_name}}", domain = "{{domain}}", api_key = "{{key}}" }
+value = "data.email"
+fields = { score = "data.score", status = "data.verification.status", provenance = "data.provenance", position = "data.position", linkedin_url = "data.linkedin_url" }
+
+[actions.company]
+doc = "A company's profile from its domain: name, industry, headcount, location, LinkedIn page, money raised."
+job = "company"
+method = "GET"
+path = "/companies/find"
+inputs = ["domain"]
+clean = { domain = "domain" }
+params = { domain = "{{domain}}", api_key = "{{key}}" }
+value = "data.name"
+fields = { industry = "data.category.industry", employees = "data.metrics.employees", employee_count = "data.metrics.employeesCount", country = "data.geo.countryCode", city = "data.geo.city", linkedin = "data.linkedin.handle", founded = "data.foundedYear", raised = "data.metrics.raised", description = "data.description" }
+
+[actions.person]
+doc = "Who is behind an email: name, title, company, and LinkedIn handle."
+job = "person"
+method = "GET"
+path = "/people/find"
+inputs = ["email"]
+clean = { email = "email" }
+params = { email = "{{email}}", api_key = "{{key}}" }
+value = "data.name.fullName"
+fields = { title = "data.employment.title", company = "data.employment.name", company_domain = "data.employment.domain", linkedin = "data.linkedin.handle", country = "data.geo.countryCode" }

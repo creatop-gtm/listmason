@@ -1,0 +1,28 @@
+# Bouncer: email verification. Tested live on 2026-12-20.
+# Use it from a verify column: provider = "bouncer".
+
+name = "Bouncer"
+kinds = ["verify"]
+site = "https://www.usebouncer.com"
+docs = "https://docs.usebouncer.com"
+tested = "2026-12-20"
+base_url = "https://api.usebouncer.com/v1.1"
+key_env = "BOUNCER_API_KEY"
+headers = { "x-api-key" = "{{key}}" }
+max_workers = 10
+default_workers = 4
+cost_per_hit = 0.0
+pricing = "credits"
+billing = "Prepaid credits, 1 per check (100 free on sign-up)."
+
+[actions.verify]
+doc = "Whether an address is safe to send to. reason is Bouncer's (accepted_email, low_deliverability, rejected_email, timeout)."
+job = "verify_email"
+method = "GET"
+path = "/email/verify"
+inputs = ["email"]
+clean = { email = "email" }
+params = { email = "{{email}}", timeout = "20" }
+value = "status"
+fields = { reason = "reason", role = "account.role", free = "domain.free", did_you_mean = "didYouMean" }
+verdicts = { deliverable = "safe", risky = "risky", undeliverable = "invalid", unknown = "unknown" }

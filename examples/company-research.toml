@@ -1,0 +1,44 @@
+# Two-step research, the shape most enrichment takes: read the site, then
+# answer a question about it. Run from the repository root:
+#
+#   python3.11 -m listmason check  examples/company-research.toml --csv examples/companies.csv
+#   python3.11 -m listmason sample examples/company-research.toml --csv examples/companies.csv
+#   python3.11 -m listmason run    examples/company-research.toml --csv examples/companies.csv
+
+name = "company-research"
+key = "company"
+
+[budget]
+max_usd = 0.50
+
+[sample]
+rows = 5
+
+[[column]]
+name = "site"
+type = "fetch"
+url = "{{website}}"
+keep = false                    # later columns read it; the output leaves it out
+
+[[column]]
+name = "research"
+type = "ai"
+skip_if_empty = ["site"]        # no page, no call, no cost
+max_tokens = 250
+fields = ["sells", "buyer", "evidence"]
+system = """
+You are a researcher reading a company's own website. Answer only from the text you are given. Never guess, and never use what you already know about the company.
+
+Return three fields:
+- sells: what the company sells, in one plain sentence of at most 20 words.
+- buyer: who buys it, as a job title or a kind of company, in at most 10 words.
+- evidence: the short phrase from the text that supports "sells", quoted exactly.
+
+If the text does not say what the company sells, set every field to SKIP.
+"""
+prompt = """
+Company: {{company}}
+
+Website text:
+{{site}}
+"""

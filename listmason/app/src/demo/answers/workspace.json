@@ -1,0 +1,46 @@
+{
+ "folder": "/Users/you/listmason-runs",
+ "name": "listmason-runs",
+ "tables": [
+  {
+   "name": "plastics-makers",
+   "spec": "demo-lists/plastics-makers/plastics-makers.toml",
+   "runs": [
+    {
+     "id": "20261221-181603-run",
+     "mode": "run",
+     "status": "complete",
+     "started": "2026-12-21T18:16:03+00:00",
+     "rows": 16,
+     "rows_in_list": 16,
+     "cost_usd": 0.0511,
+     "list": "plastics-makers.csv",
+     "reviewed": true,
+     "picked": false
+    },
+    {
+     "id": "20261221-181440-sample",
+     "mode": "sample",
+     "status": "complete",
+     "started": "2026-12-21T18:14:40+00:00",
+     "rows": 5,
+     "rows_in_list": 16,
+     "cost_usd": 0.0136,
+     "list": "plastics-makers.csv",
+     "reviewed": false,
+     "picked": false
+    }
+   ],
+   "folder": "demo-lists",
+   "list": "plastics-makers.csv",
+   "latest": "2026-12-21T18:16:03+00:00"
+  }
+ ],
+ "folders": [
+  {
+   "name": "demo-lists",
+   "tables": 1,
+   "latest": "2026-12-21T18:16:03+00:00"
+  }
+ ]
+}

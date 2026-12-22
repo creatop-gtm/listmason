@@ -1,0 +1,40 @@
+# FullEnrich: a waterfall of 20+ vendors for work emails.
+# Tested live on 2026-12-20 with a 100-credit account.
+
+name = "FullEnrich"
+kinds = ["data"]
+site = "https://fullenrich.com"
+docs = "https://docs.fullenrich.com"
+tested = "2026-12-20"
+base_url = "https://app.fullenrich.com/api/v2"
+key_env = "FULLENRICH_API_KEY"
+headers = { Authorization = "Bearer {{key}}" }
+# 60 calls a minute across every endpoint: half for starting lookups, half for reading them.
+rate_per_second = 0.5
+max_workers = 16
+default_workers = 8
+cost_per_hit = 0.0
+pricing = "credits"
+billing = "Credits: 1 per work email found (deliverable, high probability, or catch-all); a miss is free, and the same person again within three months is free. Set cost_per_hit to what a credit costs you so the run's cap counts them."
+
+[actions.work_email]
+doc = "A work email from a LinkedIn URL, or from a first and last name with the company's domain or name. status says how sure: DELIVERABLE, HIGH_PROBABILITY, CATCH_ALL. Slow: each lookup asks many vendors, often a minute or more."
+job = "work_email"
+path = "/contact/enrich/bulk"
+optional = ["linkedin_url", "first_name", "last_name", "domain", "company_name"]
+clean = { linkedin_url = "linkedin", domain = "domain" }
+json = { name = "listmason", data = [ { linkedin_url = "{{linkedin_url}}", first_name = "{{first_name}}", last_name = "{{last_name}}", domain = "{{domain}}", company_name = "{{company_name}}", enrich_fields = ["contact.work_emails"] } ] }
+found = "data.0.contact_info.most_probable_work_email.email"
+value = "data.0.contact_info.most_probable_work_email.email"
+fields = { status = "data.0.contact_info.most_probable_work_email.status", title = "data.0.profile.employment.current.title" }
+
+[actions.work_email.poll]
+id = "enrichment_id"
+method = "GET"
+path = "/contact/enrich/bulk/{{id}}"
+status = "status"
+pending = ["CREATED", "IN_PROGRESS"]
+pending_error = "in_progress"
+every = 10
+max_wait = 600
+rate_per_second = 0.5

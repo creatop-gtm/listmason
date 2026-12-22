@@ -1,0 +1,17 @@
+# ListMason is built to be publishable. Lists, run outputs, and keys never enter the repository.
+*.csv
+*.xlsx
+*.xls
+runs/
+data/
+.env
+.env.*
+*.key
+__pycache__/
+*.pyc
+.DS_Store
+
+# The example list is made-up input for the docs and ships with the repository.
+!examples/*.csv
+.listmason/
+!.env.example

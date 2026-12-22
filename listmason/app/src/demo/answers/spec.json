@@ -1,0 +1,1487 @@
+{
+ "table": "plastics-makers",
+ "spec_file": "demo-lists/plastics-makers/plastics-makers.toml",
+ "spec_hash": "c4c69421c47592c5",
+ "list": "plastics-makers.csv",
+ "list_rows": 16,
+ "headers": [
+  "company",
+  "domain",
+  "company_linkedin",
+  "employees"
+ ],
+ "dedupe": [],
+ "duplicates": 0,
+ "max_usd": 1.0,
+ "sample_rows": 5,
+ "columns": [
+  {
+   "name": "website",
+   "type": "fetch",
+   "config": {
+    "url": "{{domain}}",
+    "workers": 1
+   },
+   "files": {}
+  },
+  {
+   "name": "good_fit",
+   "type": "ai",
+   "config": {
+    "model": "claude-haiku-5-5",
+    "skip_if_empty": [
+     "website"
+    ],
+    "prompt": "Does {{company}} make or mould plastic parts for other businesses? Read {{website}} and answer Yes or No.",
+    "workers": 1
+   },
+   "files": {}
+  },
+  {
+   "name": "contact",
+   "type": "enrich",
+   "config": {
+    "provider": "blitz",
+    "action": "best_contact",
+    "company_linkedin_url": "{{company_linkedin}}",
+    "titles": "Head of Sales, VP Sales, Sales Director, Commercial Director",
+    "only_if": {
+     "good_fit": "Yes"
+    },
+    "outputs": [
+     "title"
+    ],
+    "workers": 1
+   },
+   "files": {}
+  },
+  {
+   "name": "work_email",
+   "type": "waterfall",
+   "config": {
+    "job": "work_email",
+    "inputs": {
+     "linkedin_url": "{{contact}}",
+     "domain": "{{domain}}"
+    },
+    "steps": [
+     "blitz.work_email",
+     "moltsets.work_email",
+     "icypeas.email",
+     "hunter.email"
+    ],
+    "verify": "debounce",
+    "cost_per_check": 0.0015,
+    "skip_if_empty": [
+     "contact"
+    ],
+    "outputs": [
+     "found_by",
+     "check"
+    ],
+    "workers": 1
+   },
+   "files": {}
+  },
+  {
+   "name": "research",
+   "type": "ai",
+   "config": {
+    "model": "claude-haiku-5-5",
+    "only_if": {
+     "good_fit": "Yes"
+    },
+    "prompt": "Read {{website}} and find one recent, specific fact about {{company}} that affects its sales. One line. Answer SKIP if there is none.",
+    "workers": 1
+   },
+   "files": {}
+  },
+  {
+   "name": "opener",
+   "type": "ai",
+   "config": {
+    "model": "claude-sonnet-5-5",
+    "skip_if_empty": [
+     "work_email"
+    ],
+    "prompt": "Write one or two sentences to {{contact}} at {{company}}, based on {{research}}. Give them a reason to reply. Never explain their own business to them.",
+    "workers": 1
+   },
+   "files": {}
+  },
+  {
+   "name": "copy_check",
+   "type": "check",
+   "config": {
+    "text": "{{opener}}",
+    "max_words": 30,
+    "banned": [
+     "game-changing",
+     "hope this email finds you"
+    ]
+   },
+   "files": {}
+  }
+ ],
+ "types": {
+  "ai": "prompt       (required) user message; templates like {{company}} are filled per row\nsystem       optional system prompt; a long one (about 512+ tokens) is prompt-cached\nprovider     \"anthropic\" (default) or \"openai\"\nbase_url     optional, openai only: an OpenAI-compatible endpoint (OpenRouter, a Gemini or local server)\nkey          optional: this column's own key, written as \"{{env.NAME}}\" so the key itself stays in .env.\n             Lets two OpenAI-compatible services sit side by side. Default: ANTHROPIC_API_KEY or OPENAI_API_KEY\nmodel        default claude-haiku-5-5 (anthropic) or gpt-4.1-mini (openai); must have a price\nmax_tokens   default 300: the budget for the ANSWER. When the model may think, a thinking allowance is added on top in the request (and in the estimate)\nthinking     anthropic only, default false: thinking is turned off where the model allows it; on models where it cannot be turned off (Opus 5.6 and 5.5, Sonnet 5.6, Fable, Mythos) it runs at low effort inside the allowance. true turns adaptive thinking on\neffort       anthropic: low (default) | medium | high | xhigh | max; sent only to models that take it. With thinking off, high is the most allowed.\n             openai: minimal | low | medium | high, sent as reasoning_effort, for reasoning models only (gpt-6, gpt-5, and the o series)\ntemperature  optional; only sent when set; most current Claude models reject it\nfields       optional list, e.g. [\"signal\", \"evidence\"]: model returns a JSON object with these keys; written as <column>_<field>; the cell value is the first field\nskip_token   default \"SKIP\": an answer (or first field) equal to it, ignoring case, quotes, and full stops, becomes an empty cell. Tell the model to answer SKIP instead of explaining\nstrip        default true: trim whitespace and one layer of wrapping quotes\nretries      default 3: retries on rate limits, overload, timeouts, connection errors, 5xx\nweb          anthropic only: \"fallback\" lets the model read the web itself (Claude's web fetch and web\n             search tools) on rows where web_when_empty comes out empty, such as a site that could not be\n             read; \"always\" does it on every row; default off. Web search is $0.01 a search on top of tokens\nweb_when_empty  for \"fallback\": the text whose emptiness means \"go and read the web\", e.g. \"{{site}}\"\nweb_url      where to start reading, e.g. \"{{company_website|company_domain}}\"\nweb_max_uses default 3: at most this many searches and this many page reads per row\nbatch        anthropic only, default false: on a full run, the column's uncached cells (at least 20)\n             go to Anthropic's Message Batches API at half price, and the run waits for them\n             (most finish within the hour, at most 24 hours). Samples always run at once.\n             Not part of the spec's hash: a sample's go still counts after it is turned on\nkeys         ANTHROPIC_API_KEY or OPENAI_API_KEY from the environment or .env\n",
+  "http": "url            (required) string. http:// or https:// only. Empty after rendering skips the row.\nmethod         string, default \"GET\". GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS.\nheaders        table of header name to string value.\nparams         table of query string name to value, merged into the URL's query.\njson           table or array, sent as the JSON body. Not with body.\nbody           string, sent as the raw body. Not with json.\ntimeout        seconds per attempt, default 30.\nextract        dotted path into the JSON response, e.g. \"data.company.employees\" or \"results.0.name\".\n               Without extract the value is the response text, trimmed and capped by max_chars.\nfields         table of output field name to dotted path, e.g. { employees = \"data.size\" }. Written as <column>_<field>.\nmax_chars      cap on the text value when extract is not set, default 2000.\nretries        retries after the first attempt on timeouts, connection errors, 429, and 5xx, default 3.\nok_status      list of status codes treated as success, default any 2xx.\nempty_status   list of status codes meaning \"nothing found\", default [404].\ncost_per_call  USD charged per successful, non-empty call, default 0.0.\n",
+  "fetch": "url               required. Page to fetch. A bare domain (acme.com) gets https:// in front.\nmax_chars         optional, default 3000. Cap on the returned markdown, shared across all pages.\ntimeout           optional, default 20. Seconds per HTTP request.\nescalate          optional, default \"auto\". What to do when the page is thin (too little text).\n                    \"auto\" = re-fetch in headless Chromium via Playwright, if installed; every request it makes is guarded.\n                    \"none\" = never.\n                    \"lightpanda\" = re-fetch with Lightpanda. UNGUARDED: its redirects and scripts are not checked against the block list or private hosts. Opt-in only.\npaths             optional list, e.g. [\"/about\", \"/pricing\"]. Extra pages on the same site, appended under \"## <path>\" headings.\nextract           optional, default \"text\". \"headings\" returns each page's address, title, H1s, and H2s instead of its text,\n                    one page per line as \"URL: ... | Title: ... | H1: ... | H2s: ...\", pages joined by \" ||| \".\n                    The shape Clay's page scraper gave an SEO audit prompt.\nfollow            optional, default 0. Also read up to this many pages the homepage links to on the same site.\nblocked_domains   optional list. Added to the built-in block list (linkedin, facebook, instagram, x, twitter, tiktok).\noutputs           value = markdown. source = final URL after redirects. meta: status, backend, chars, elapsed_ms, thin.",
+  "check": "text              (required) the text to check, e.g. \"{{opener}}\". Empty text skips the row.\nfix               safe repairs made before checking. Default [\"whitespace\", \"quotes\"].\n                  Also: \"preamble\" (drops a label such as \"Here's the opener:\"), \"em_dash\" (replaces with a comma).\nmin_words         flag `length` under this many words.\nmax_words         flag `length` over this many words.\nmax_sentences     flag `length` over this many sentences.\nchecks            built-in checks to run. Default [\"refusal\", \"preamble\", \"markdown\", \"emoji\", \"placeholder\"].\n                  Also: \"em_dash\". refusal catches a model answering the prompt instead of doing the task.\nbanned            list of words or phrases, matched whole and ignoring case. Flag `banned`.\nrules             table of name to regular expression. A match flags that name.\nnot_starting      list of phrases the text must not start with. Flag `opening`.\nduplicates        default true. Batch check: the same text on more than one row. Flag `duplicate`.\ncompany           this row's company, e.g. \"{{company}}\". Turns on a batch check: the text names\n                  another row's company, which means rows got crossed. Flag `foreign_company`.\nmax_same_opening  share from 0 to 1. Batch check: flag `formulaic` on rows whose first words are\n                  shared by more than this share of the batch (and at least three rows).\nopening_words     how many first words count as the opening. Default 2.\nmax_same_phrase   share from 0 to 1. Batch check: flag `repeated_phrase` on rows that use a phrase found in\n                  more than this share of the batch (and at least three rows). Catches a batch leaning on the\n                  same words anywhere in the line, which max_same_opening cannot see.\nphrase_words      how many words make a phrase for max_same_phrase. Default 2. Phrases made only of\n                  common words (\"of the\", \"and their\") are ignored.\nwarn_only         flags that are recorded but never blank the cell. Default [\"formulaic\", \"repeated_phrase\"].\non_fail           \"blank\" (default): a flagged cell is emptied. \"keep\": the text stays, flags still written.\noutputs           value = the repaired text when it passes. <column>_flags and <column>_notes say why not.",
+  "verify": "email           (required) the address to verify, e.g. \"{{email}}\". Empty skips the row.\ncost_per_check  (required) what one verification costs you in USD, e.g. 0.001. Credits are prepaid,\n                so this is what makes the run's cost cap mean something. 0 is allowed if you mean it.\nprovider        \"debounce\" (default), or any provider file of kind verify (`listmason providers`), e.g. \"zerobounce\".\nkey             the API key. Default: DEBOUNCE_API_KEY, or the provider file's key_env, from the environment or .env.\ngsuite          true asks DeBounce to detect Google Workspace accept-all addresses. Default false.\ntimeout         seconds per attempt. Default 45: a slow mail server can take that long to answer.\nretries         retries after the first attempt, on timeouts, rate limits, and non-answers. Default 3.\nworkers         at most 5 for DeBounce, which allows five calls at a time; a provider file sets its own limit. Default 4.\ncache_days      how long a verdict is trusted. Default 30.\noutputs         value = safe | risky | invalid | unknown.\n                <column>_reason (deliverable, accept_all, bounce, disposable, spam_trap, syntax, role, unknown),\n                <column>_role (true for info@, sales@), <column>_free (true for Gmail and the like),\n                <column>_did_you_mean (the provider's suggested correction for a typo).\n                risky is almost always a catch-all domain: the server accepts everything, so nobody\n                can confirm the person exists. unknown is never cached; the next run asks again.",
+  "normalize": "text      (required) the name to clean, e.g. \"{{company}}\". Empty skips the row.\nkind      \"company\" (default, and the only one so far).\noutputs   value = the name as a person would write it: legal endings (Inc., LLC, Corp., Ltd, Company,\n          Corporation, and the like) removed from the end, a trailing bracket such as \"(LUL)\" removed,\n          \"ABC - Long Name\" shortened to \"ABC\", a tagline or owner after the name removed (\"Name: what it does\",\n          \"Name, a division of X\", \"Name powered by X\", \"Name by X Y\"), and an all-capitals name written in\n          normal capitals (short acronyms stay as they are). Free, no model.",
+  "name_email": "email       (required) the address, e.g. \"{{email}}\". Empty skips the row.\nfirst_name  the first name, e.g. \"{{first_name}}\"\nlast_name   the last name, e.g. \"{{last_name}}\"\noutputs     value = match | partial | generic | no match; <name>_reason says why.\n            match: the first or last name is in the address (jane.doe@, jdoe@, doe.j@, jane@).\n            partial: only initials agree (jd@, jd2@).\n            generic: a shared inbox (info@, sales@, hello@, office@ and the like).\n            no match: none of these; often a colleague's address or an old one.\n            Accents are ignored, so José matches jose@. Free, no model.",
+  "written": "from      (required) the file of written cells, beside the spec, e.g. \"written/opener.jsonl\":\n          one JSON object a line, {\"key\": ..., \"value\": ..., \"by\": ...}, optionally \"fields\": {...}\nmatch     (required) the row's key, as in the file, e.g. \"{{email}}\". Compared without case or spaces\nfields    optional list of field names a line may carry in \"fields\", written as <column>_<field>\noutputs   value = the written text; the cell's source says who wrote it. Free, no call.",
+  "enrich": "provider       (required) a provider file's name, e.g. \"blitz\". `listmason providers` lists them and their actions.\naction         (required) one of that provider's actions, e.g. \"work_email\".\n<input>        each input the action takes, by name, e.g. linkedin_url = \"{{linkedin}}\". Required ones\n               empty after rendering skip the row; optional ones left out are not sent.\nkey            the API key. Default: the provider's key_env (e.g. BLITZ_API_KEY) from the environment or .env.\nfields         table of output name to dotted path, added to (or replacing) the action's own outputs.\nvalue          dotted path for the value, replacing the action's own.\ncost_per_hit   USD per call that finds something, replacing the provider's. Plans billed per month are 0.\ntimeout        seconds per attempt, default 60.\nretries        retries on timeouts, 429, and 5xx, default 3.\noutputs        value, plus <column>_<field> for each of the action's fields. A miss is an empty cell, cached.\n",
+  "waterfall": "job            (required) what it finds: work_email, personal_email, any_email, phone, linkedin_url, company_linkedin.\ninputs         (required) table of the job's inputs to the list's columns, e.g.\n               { linkedin_url = \"{{linkedin}}\", first_name = \"{{first_name}}\", last_name = \"{{last_name}}\", domain = \"{{website}}\" }.\n               Each step takes what it needs; name, company, and website are filled from first_name, last_name, and domain when missing.\nsteps          (required) the providers in order, each \"provider.action\", or a table { use = \"blitz.work_email\", off = true,\n               key = \"{{env.X}}\", cost_per_hit = 0.01 }. `listmason providers` lists the actions and their jobs.\nverify         a verifier for email jobs (\"debounce\", \"zerobounce\", \"millionverifier\", \"bouncer\"): each address\n               found is checked before the waterfall stops on it.\naccept         \"safe\" (default): only a safe address stops the waterfall; the best risky one is kept as a marked fallback.\n               \"safe_risky\": a risky address stops it too.\ncost_per_check what one check costs, in USD. Required with verify.\noutputs        value (what it found), <column>_found_by (the provider), <column>_tried (each step and what it said),\n               and with verify <column>_check (safe, risky, unknown) and <column>_check_reason.\n"
+ },
+ "providers": {
+  "apollo": {
+   "name": "Apollo",
+   "source": "shipped",
+   "path": "/Users/you/listmason/listmason/providers/apollo.toml",
+   "kinds": [
+    "data"
+   ],
+   "docs": "https://docs.apollo.io/reference/people-enrichment",
+   "tested": "2026-12-20",
+   "key_env": "APOLLO_API_KEY",
+   "billing": "Credits from the Apollo plan: 1 per person or company found, and 8 more for a mobile; a miss is free, and so is the search behind best contact. Set cost_per_hit to what a credit costs you so the run's cap counts them.",
+   "pricing": "credits",
+   "cost_per_hit": 0.0,
+   "actions": {
+    "person": {
+     "doc": "A person's email and profile from any of: LinkedIn URL, email, or first and last name with the company's domain. email_status: verified is the one to send to.",
+     "inputs": [],
+     "optional": [
+      "linkedin_url",
+      "email",
+      "first_name",
+      "last_name",
+      "name",
+      "domain",
+      "company"
+     ],
+     "outputs": [
+      "value",
+      "email_status",
+      "full_name",
+      "title",
+      "seniority",
+      "linkedin_url",
+      "city",
+      "country",
+      "company",
+      "company_domain",
+      "employees"
+     ],
+     "fields": [
+      "email_status",
+      "full_name",
+      "title",
+      "seniority",
+      "linkedin_url",
+      "city",
+      "country",
+      "company",
+      "company_domain",
+      "employees"
+     ],
+     "job": "work_email",
+     "tested": "2026-12-20"
+    },
+    "profile": {
+     "doc": "A person's profile from any of: LinkedIn URL, email, or first and last name with the company's domain. The same lookup as person, with the name as its answer.",
+     "inputs": [],
+     "optional": [
+      "linkedin_url",
+      "email",
+      "first_name",
+      "last_name",
+      "name",
+      "domain",
+      "company"
+     ],
+     "outputs": [
+      "value",
+      "first_name",
+      "last_name",
+      "title",
+      "headline",
+      "seniority",
+      "linkedin_url",
+      "email",
+      "email_status",
+      "city",
+      "country",
+      "company",
+      "company_domain",
+      "employees"
+     ],
+     "fields": [
+      "first_name",
+      "last_name",
+      "title",
+      "headline",
+      "seniority",
+      "linkedin_url",
+      "email",
+      "email_status",
+      "city",
+      "country",
+      "company",
+      "company_domain",
+      "employees"
+     ],
+     "job": "person",
+     "tested": "2026-12-20"
+    },
+    "linkedin_url": {
+     "doc": "A person's LinkedIn URL from their email, or their name with the company's domain or name.",
+     "inputs": [],
+     "optional": [
+      "email",
+      "first_name",
+      "last_name",
+      "name",
+      "domain",
+      "company"
+     ],
+     "outputs": [
+      "value",
+      "full_name",
+      "title",
+      "company",
+      "email"
+     ],
+     "fields": [
+      "full_name",
+      "title",
+      "company",
+      "email"
+     ],
+     "job": "linkedin_url",
+     "tested": "2026-12-20"
+    },
+    "best_contact": {
+     "doc": "One person at a company who holds any of your titles, similar titles included. The search is free; the person found is 1 credit.",
+     "inputs": [
+      "domain",
+      "titles"
+     ],
+     "optional": [],
+     "outputs": [
+      "value",
+      "full_name",
+      "first_name",
+      "last_name",
+      "title",
+      "headline",
+      "email",
+      "email_status"
+     ],
+     "fields": [
+      "full_name",
+      "first_name",
+      "last_name",
+      "title",
+      "headline",
+      "email",
+      "email_status"
+     ],
+     "job": "best_contact",
+     "tested": "2026-12-21"
+    },
+    "phone": {
+     "doc": "A phone number from a LinkedIn URL, an email, or a name with the company. 8 credits for a mobile, on top of 1 for the person. Takes up to a few minutes.",
+     "inputs": [],
+     "optional": [
+      "linkedin_url",
+      "email",
+      "first_name",
+      "last_name",
+      "name",
+      "domain",
+      "company"
+     ],
+     "outputs": [
+      "value",
+      "type",
+      "status"
+     ],
+     "fields": [
+      "type",
+      "status"
+     ],
+     "job": "phone",
+     "tested": "2026-12-21"
+    },
+    "company_linkedin": {
+     "doc": "A company's LinkedIn page from its domain.",
+     "inputs": [
+      "domain"
+     ],
+     "optional": [],
+     "outputs": [
+      "value",
+      "name"
+     ],
+     "fields": [
+      "name"
+     ],
+     "job": "company_linkedin",
+     "tested": "2026-12-20"
+    },
+    "company": {
+     "doc": "A company's profile from its domain: industry, headcount, location, LinkedIn page, revenue, funding.",
+     "inputs": [
+      "domain"
+     ],
+     "optional": [],
+     "outputs": [
+      "value",
+      "industry",
+      "employees",
+      "country",
+      "city",
+      "linkedin_url",
+      "founded",
+      "revenue",
+      "funding",
+      "description"
+     ],
+     "fields": [
+      "industry",
+      "employees",
+      "country",
+      "city",
+      "linkedin_url",
+      "founded",
+      "revenue",
+      "funding",
+      "description"
+     ],
+     "job": "company",
+     "tested": "2026-12-20"
+    }
+   },
+   "key_set": true
+  },
+  "blitz": {
+   "name": "Blitz",
+   "source": "shipped",
+   "path": "/Users/you/listmason/listmason/providers/blitz.toml",
+   "kinds": [
+    "data"
+   ],
+   "docs": "https://docs.blitz-api.ai",
+   "tested": "2026-12-20",
+   "key_env": "BLITZ_API_KEY",
+   "billing": "A monthly plan with a record allowance, so a call costs nothing extra. A miss uses no record.",
+   "pricing": "plan",
+   "cost_per_hit": 0.0,
+   "actions": {
+    "company_linkedin": {
+     "doc": "A company's LinkedIn page and name from its website domain. The first step when a list has only websites.",
+     "inputs": [
+      "domain"
+     ],
+     "optional": [],
+     "outputs": [
+      "value",
+      "name"
+     ],
+     "fields": [
+      "name"
+     ],
+     "job": "company_linkedin",
+     "tested": "2026-12-20"
+    },
+    "company": {
+     "doc": "A company's profile from its LinkedIn page: industry, size, headcount, headquarters, domain, founding year.",
+     "inputs": [
+      "company_linkedin_url"
+     ],
+     "optional": [],
+     "outputs": [
+      "value",
+      "domain",
+      "website",
+      "industry",
+      "size",
+      "employees",
+      "revenue",
+      "founded",
+      "type",
+      "country",
+      "city",
+      "about"
+     ],
+     "fields": [
+      "domain",
+      "website",
+      "industry",
+      "size",
+      "employees",
+      "revenue",
+      "founded",
+      "type",
+      "country",
+      "city",
+      "about"
+     ],
+     "job": "company",
+     "tested": "2026-12-20"
+    },
+    "company_match": {
+     "doc": "A company's LinkedIn page from its name or domain. Only a confident match fills the cell; an ambiguous one stays empty.",
+     "inputs": [],
+     "optional": [
+      "company_name",
+      "domain",
+      "location"
+     ],
+     "outputs": [
+      "value",
+      "name",
+      "domain",
+      "confidence"
+     ],
+     "fields": [
+      "name",
+      "domain",
+      "confidence"
+     ],
+     "job": "company_linkedin",
+     "tested": "2026-12-20"
+    },
+    "person": {
+     "doc": "A person's profile from their LinkedIn URL: headline, current title and company, location.",
+     "inputs": [
+      "linkedin_url"
+     ],
+     "optional": [],
+     "outputs": [
+      "value",
+      "first_name",
+      "last_name",
+      "headline",
+      "title",
+      "company",
+      "company_domain",
+      "country",
+      "city"
+     ],
+     "fields": [
+      "first_name",
+      "last_name",
+      "headline",
+      "title",
+      "company",
+      "company_domain",
+      "country",
+      "city"
+     ],
+     "job": "person",
+     "tested": "2026-12-20"
+    },
+    "person_match": {
+     "doc": "A person's LinkedIn URL from their name and company. Only a confident match fills the cell.",
+     "inputs": [
+      "last_name"
+     ],
+     "optional": [
+      "first_name",
+      "company_name",
+      "domain",
+      "company_linkedin_url",
+      "job_title",
+      "location"
+     ],
+     "outputs": [
+      "value",
+      "full_name",
+      "title",
+      "company",
+      "confidence"
+     ],
+     "fields": [
+      "full_name",
+      "title",
+      "company",
+      "confidence"
+     ],
+     "job": "linkedin_url",
+     "tested": "2026-12-20"
+    },
+    "work_email": {
+     "doc": "A verified work email from a LinkedIn profile URL. A miss uses no record.",
+     "inputs": [
+      "linkedin_url"
+     ],
+     "optional": [],
+     "outputs": [
+      "value"
+     ],
+     "fields": [],
+     "job": "work_email",
+     "tested": "2026-12-20"
+    },
+    "phone": {
+     "doc": "A mobile or direct phone number from a LinkedIn profile URL. United States only.",
+     "inputs": [
+      "linkedin_url"
+     ],
+     "optional": [],
+     "outputs": [
+      "value"
+     ],
+     "fields": [],
+     "job": "phone",
+     "tested": "2026-12-20"
+    },
+    "email_to_person": {
+     "doc": "Who is behind a work email: their LinkedIn URL, name, title, and company.",
+     "inputs": [
+      "email"
+     ],
+     "optional": [],
+     "outputs": [
+      "value",
+      "full_name",
+      "headline",
+      "title",
+      "company"
+     ],
+     "fields": [
+      "full_name",
+      "headline",
+      "title",
+      "company"
+     ],
+     "job": "linkedin_url",
+     "tested": "2026-12-20"
+    },
+    "best_contact": {
+     "doc": "The best person at a company for your titles, tried in order: titles first, then fallback_titles. Comma separated; exclude_titles applies to titles only.",
+     "inputs": [
+      "company_linkedin_url",
+      "titles"
+     ],
+     "optional": [
+      "fallback_titles",
+      "exclude_titles"
+     ],
+     "outputs": [
+      "value",
+      "full_name",
+      "first_name",
+      "last_name",
+      "title",
+      "headline",
+      "tier"
+     ],
+     "fields": [
+      "full_name",
+      "first_name",
+      "last_name",
+      "title",
+      "headline",
+      "tier"
+     ],
+     "job": "best_contact",
+     "tested": "2026-12-20"
+    }
+   },
+   "key_set": true
+  },
+  "bouncer": {
+   "name": "Bouncer",
+   "source": "shipped",
+   "path": "/Users/you/listmason/listmason/providers/bouncer.toml",
+   "kinds": [
+    "verify"
+   ],
+   "docs": "https://docs.usebouncer.com",
+   "tested": "2026-12-20",
+   "key_env": "BOUNCER_API_KEY",
+   "billing": "Prepaid credits, 1 per check (100 free on sign-up).",
+   "pricing": "credits",
+   "cost_per_hit": 0.0,
+   "actions": {
+    "verify": {
+     "doc": "Whether an address is safe to send to. reason is Bouncer's (accepted_email, low_deliverability, rejected_email, timeout).",
+     "inputs": [
+      "email"
+     ],
+     "optional": [],
+     "outputs": [
+      "value",
+      "reason",
+      "role",
+      "free",
+      "did_you_mean"
+     ],
+     "fields": [
+      "reason",
+      "role",
+      "free",
+      "did_you_mean"
+     ],
+     "job": "verify_email",
+     "tested": "2026-12-20"
+    }
+   },
+   "key_set": false
+  },
+  "dropcontact": {
+   "name": "Dropcontact",
+   "source": "shipped",
+   "path": "/Users/you/listmason/listmason/providers/dropcontact.toml",
+   "kinds": [
+    "data"
+   ],
+   "docs": "https://developer.dropcontact.com",
+   "tested": "2026-12-20",
+   "key_env": "DROPCONTACT_API_KEY",
+   "billing": "Credits: 1 per contact with a nominative email found; a miss is refunded. Set cost_per_hit to what a credit costs you so the run's cap counts them.",
+   "pricing": "credits",
+   "cost_per_hit": 0.0,
+   "actions": {
+    "email": {
+     "doc": "A work email from a name and the company's website or name (a LinkedIn URL helps). qualification: nominative@pro is a verified personal address; catch_all@pro could not be confirmed. Also returns the title and company headcount.",
+     "inputs": [
+      "first_name",
+      "last_name"
+     ],
+     "optional": [
+      "website",
+      "company",
+      "linkedin_url"
+     ],
+     "outputs": [
+      "value",
+      "qualification",
+      "title",
+      "linkedin_url",
+      "company",
+      "employees",
+      "country"
+     ],
+     "fields": [
+      "qualification",
+      "title",
+      "linkedin_url",
+      "company",
+      "employees",
+      "country"
+     ],
+     "job": "work_email",
+     "tested": "2026-12-20"
+    }
+   },
+   "key_set": false
+  },
+  "fullenrich": {
+   "name": "FullEnrich",
+   "source": "shipped",
+   "path": "/Users/you/listmason/listmason/providers/fullenrich.toml",
+   "kinds": [
+    "data"
+   ],
+   "docs": "https://docs.fullenrich.com",
+   "tested": "2026-12-20",
+   "key_env": "FULLENRICH_API_KEY",
+   "billing": "Credits: 1 per work email found (deliverable, high probability, or catch-all); a miss is free, and the same person again within three months is free. Set cost_per_hit to what a credit costs you so the run's cap counts them.",
+   "pricing": "credits",
+   "cost_per_hit": 0.0,
+   "actions": {
+    "work_email": {
+     "doc": "A work email from a LinkedIn URL, or from a first and last name with the company's domain or name. status says how sure: DELIVERABLE, HIGH_PROBABILITY, CATCH_ALL. Slow: each lookup asks many vendors, often a minute or more.",
+     "inputs": [],
+     "optional": [
+      "linkedin_url",
+      "first_name",
+      "last_name",
+      "domain",
+      "company_name"
+     ],
+     "outputs": [
+      "value",
+      "status",
+      "title"
+     ],
+     "fields": [
+      "status",
+      "title"
+     ],
+     "job": "work_email",
+     "tested": "2026-12-20"
+    }
+   },
+   "key_set": false
+  },
+  "hunter": {
+   "name": "Hunter",
+   "source": "shipped",
+   "path": "/Users/you/listmason/listmason/providers/hunter.toml",
+   "kinds": [
+    "data"
+   ],
+   "docs": "https://hunter.io/api-documentation/v2",
+   "tested": "2026-12-20",
+   "key_env": "HUNTER_API_KEY",
+   "billing": "Credits: 1 per email found (the free plan has 50 a month); a miss is free. Set cost_per_hit to what a credit costs you so the run's cap counts them.",
+   "pricing": "credits",
+   "cost_per_hit": 0.0,
+   "actions": {
+    "email": {
+     "doc": "A work email from a first and last name and the company's domain. On a catch-all domain Hunter can return a pattern it guessed for anyone, real or not: read provenance (inferred means guessed) and status, and verify before sending.",
+     "inputs": [
+      "first_name",
+      "last_name",
+      "domain"
+     ],
+     "optional": [],
+     "outputs": [
+      "value",
+      "score",
+      "status",
+      "provenance",
+      "position",
+      "linkedin_url"
+     ],
+     "fields": [
+      "score",
+      "status",
+      "provenance",
+      "position",
+      "linkedin_url"
+     ],
+     "job": "work_email",
+     "tested": "2026-12-20"
+    },
+    "company": {
+     "doc": "A company's profile from its domain: name, industry, headcount, location, LinkedIn page, money raised.",
+     "inputs": [
+      "domain"
+     ],
+     "optional": [],
+     "outputs": [
+      "value",
+      "industry",
+      "employees",
+      "employee_count",
+      "country",
+      "city",
+      "linkedin",
+      "founded",
+      "raised",
+      "description"
+     ],
+     "fields": [
+      "industry",
+      "employees",
+      "employee_count",
+      "country",
+      "city",
+      "linkedin",
+      "founded",
+      "raised",
+      "description"
+     ],
+     "job": "company",
+     "tested": "2026-12-20"
+    },
+    "person": {
+     "doc": "Who is behind an email: name, title, company, and LinkedIn handle.",
+     "inputs": [
+      "email"
+     ],
+     "optional": [],
+     "outputs": [
+      "value",
+      "title",
+      "company",
+      "company_domain",
+      "linkedin",
+      "country"
+     ],
+     "fields": [
+      "title",
+      "company",
+      "company_domain",
+      "linkedin",
+      "country"
+     ],
+     "job": "person",
+     "tested": "2026-12-20"
+    }
+   },
+   "key_set": true
+  },
+  "icypeas": {
+   "name": "Icypeas",
+   "source": "shipped",
+   "path": "/Users/you/listmason/listmason/providers/icypeas.toml",
+   "kinds": [
+    "data"
+   ],
+   "docs": "https://api-doc.icypeas.com",
+   "tested": "2026-12-20",
+   "key_env": "ICYPEAS_API_KEY",
+   "billing": "Prepaid credits: 1 per email or URL found, nothing for a miss. Set cost_per_hit to what a credit costs you so the run's cap counts them.",
+   "pricing": "credits",
+   "cost_per_hit": 0.0,
+   "actions": {
+    "email": {
+     "doc": "A work email from a first name, last name, and the company's website or name (the website finds more). certainty: ultra_sure or very_sure is safe, probable usually is.",
+     "inputs": [
+      "first_name",
+      "last_name",
+      "company"
+     ],
+     "optional": [],
+     "outputs": [
+      "value",
+      "certainty",
+      "mx"
+     ],
+     "fields": [
+      "certainty",
+      "mx"
+     ],
+     "job": "work_email",
+     "tested": "2026-12-20"
+    },
+    "company_linkedin": {
+     "doc": "A company's LinkedIn page from its name or website.",
+     "inputs": [
+      "company"
+     ],
+     "optional": [],
+     "outputs": [
+      "value"
+     ],
+     "fields": [],
+     "job": "company_linkedin",
+     "tested": "2026-12-20"
+    },
+    "profile_url": {
+     "doc": "A person's LinkedIn URL from their name and their company or job title.",
+     "inputs": [
+      "first_name",
+      "last_name"
+     ],
+     "optional": [
+      "company",
+      "job_title"
+     ],
+     "outputs": [
+      "value"
+     ],
+     "fields": [],
+     "job": "linkedin_url",
+     "tested": "2026-12-20"
+    }
+   },
+   "key_set": true
+  },
+  "loopster": {
+   "name": "Loopster",
+   "source": "shipped",
+   "path": "/Users/you/listmason/listmason/providers/loopster.toml",
+   "kinds": [
+    "data"
+   ],
+   "docs": "https://docs.loopster.ai/api-reference/v1/endpoints/run-capability",
+   "tested": "2026-12-20",
+   "key_env": "LOOPSTER_API_KEY",
+   "billing": "Loopster Data lookups are free on every plan, within the plan's monthly actions.",
+   "pricing": "free",
+   "cost_per_hit": 0.0,
+   "actions": {
+    "work_email": {
+     "doc": "A work email from a LinkedIn profile URL. domain_matches says whether it is at the company the person works for now.",
+     "inputs": [
+      "linkedin_url"
+     ],
+     "optional": [],
+     "outputs": [
+      "value",
+      "company_domain",
+      "domain_matches",
+      "updated"
+     ],
+     "fields": [
+      "company_domain",
+      "domain_matches",
+      "updated"
+     ],
+     "job": "work_email",
+     "tested": "2026-12-20"
+    },
+    "personal_email": {
+     "doc": "A personal email from a LinkedIn profile URL.",
+     "inputs": [
+      "linkedin_url"
+     ],
+     "optional": [],
+     "outputs": [
+      "value"
+     ],
+     "fields": [],
+     "job": "personal_email",
+     "tested": "2026-12-20"
+    },
+    "phone": {
+     "doc": "A phone number from a LinkedIn profile URL.",
+     "inputs": [
+      "linkedin_url"
+     ],
+     "optional": [],
+     "outputs": [
+      "value"
+     ],
+     "fields": [],
+     "job": "phone",
+     "tested": "2026-12-20"
+    },
+    "person": {
+     "doc": "A person's profile from their LinkedIn URL: name, headline, title, seniority, company and its headcount, location.",
+     "inputs": [
+      "linkedin_url"
+     ],
+     "optional": [],
+     "outputs": [
+      "value",
+      "first_name",
+      "last_name",
+      "headline",
+      "title",
+      "seniority",
+      "company",
+      "company_domain",
+      "company_linkedin_url",
+      "employees",
+      "country",
+      "location"
+     ],
+     "fields": [
+      "first_name",
+      "last_name",
+      "headline",
+      "title",
+      "seniority",
+      "company",
+      "company_domain",
+      "company_linkedin_url",
+      "employees",
+      "country",
+      "location"
+     ],
+     "job": "person",
+     "tested": "2026-12-20"
+    },
+    "company": {
+     "doc": "A company's profile from its domain: industry, headcount, revenue range, LinkedIn page, founding year.",
+     "inputs": [
+      "domain"
+     ],
+     "optional": [],
+     "outputs": [
+      "value",
+      "industry",
+      "employees",
+      "employee_range",
+      "revenue",
+      "linkedin_url",
+      "founded",
+      "location",
+      "headline"
+     ],
+     "fields": [
+      "industry",
+      "employees",
+      "employee_range",
+      "revenue",
+      "linkedin_url",
+      "founded",
+      "location",
+      "headline"
+     ],
+     "job": "company",
+     "tested": "2026-12-20"
+    },
+    "email_to_linkedin": {
+     "doc": "The LinkedIn URL behind an email address.",
+     "inputs": [
+      "email"
+     ],
+     "optional": [],
+     "outputs": [
+      "value",
+      "first_name",
+      "last_name"
+     ],
+     "fields": [
+      "first_name",
+      "last_name"
+     ],
+     "job": "linkedin_url",
+     "tested": "2026-12-20"
+    }
+   },
+   "key_set": false
+  },
+  "millionverifier": {
+   "name": "MillionVerifier",
+   "source": "shipped",
+   "path": "/Users/you/listmason/listmason/providers/millionverifier.toml",
+   "kinds": [
+    "verify"
+   ],
+   "docs": "https://developer.millionverifier.com",
+   "tested": "2026-12-20",
+   "key_env": "MILLIONVERIFIER_API_KEY",
+   "billing": "Prepaid credits, 1 per check.",
+   "pricing": "credits",
+   "cost_per_hit": 0.0,
+   "actions": {
+    "verify": {
+     "doc": "Whether an address is safe to send to. reason is MillionVerifier's subresult.",
+     "inputs": [
+      "email"
+     ],
+     "optional": [],
+     "outputs": [
+      "value",
+      "reason",
+      "role",
+      "free",
+      "did_you_mean"
+     ],
+     "fields": [
+      "reason",
+      "role",
+      "free",
+      "did_you_mean"
+     ],
+     "job": "verify_email",
+     "tested": "2026-12-20"
+    }
+   },
+   "key_set": false
+  },
+  "moltsets": {
+   "name": "Moltsets",
+   "source": "shipped",
+   "path": "/Users/you/listmason/listmason/providers/moltsets.toml",
+   "kinds": [
+    "data"
+   ],
+   "docs": "https://developer.moltsets.com",
+   "tested": "2026-12-20",
+   "key_env": "MOLTSETS_API_KEY",
+   "billing": "Free: 1,000 lifetime tokens, one per hit. Paid plans are monthly with no tokens, capped per 5 hours and per week. A miss is free. Mobiles use separate phone tokens.",
+   "pricing": "plan",
+   "cost_per_hit": 0.0,
+   "actions": {
+    "best_email": {
+     "doc": "The best email for a LinkedIn profile, work first, personal (US) when there is no work one. type says which.",
+     "inputs": [
+      "linkedin_url"
+     ],
+     "optional": [],
+     "outputs": [
+      "value",
+      "type",
+      "risk_score",
+      "validated"
+     ],
+     "fields": [
+      "type",
+      "risk_score",
+      "validated"
+     ],
+     "job": "any_email",
+     "tested": "2026-12-20"
+    },
+    "work_email": {
+     "doc": "A verified work email for a LinkedIn profile. risk_score A is the safest.",
+     "inputs": [
+      "linkedin_url"
+     ],
+     "optional": [],
+     "outputs": [
+      "value",
+      "risk_score",
+      "validated"
+     ],
+     "fields": [
+      "risk_score",
+      "validated"
+     ],
+     "job": "work_email",
+     "tested": "2026-12-20"
+    },
+    "email_by_name": {
+     "doc": "A work email from a full name and the company's domain, with the LinkedIn URL it matched.",
+     "inputs": [
+      "name",
+      "domain"
+     ],
+     "optional": [],
+     "outputs": [
+      "value",
+      "linkedin_url",
+      "risk_score",
+      "validated"
+     ],
+     "fields": [
+      "linkedin_url",
+      "risk_score",
+      "validated"
+     ],
+     "job": "work_email",
+     "tested": "2026-12-20"
+    },
+    "profile_by_name": {
+     "doc": "A person's LinkedIn URL and profile from a full name and the company's domain.",
+     "inputs": [
+      "name",
+      "domain"
+     ],
+     "optional": [],
+     "outputs": [
+      "value",
+      "full_name",
+      "title",
+      "headline",
+      "seniority",
+      "country"
+     ],
+     "fields": [
+      "full_name",
+      "title",
+      "headline",
+      "seniority",
+      "country"
+     ],
+     "job": "linkedin_url",
+     "tested": "2026-12-20"
+    },
+    "person": {
+     "doc": "A person's profile from their LinkedIn URL: name, headline, location.",
+     "inputs": [
+      "linkedin_url"
+     ],
+     "optional": [],
+     "outputs": [
+      "value",
+      "first_name",
+      "last_name",
+      "headline",
+      "title",
+      "city",
+      "country"
+     ],
+     "fields": [
+      "first_name",
+      "last_name",
+      "headline",
+      "title",
+      "city",
+      "country"
+     ],
+     "job": "person",
+     "tested": "2026-12-20"
+    },
+    "email_to_person": {
+     "doc": "Who is behind an email: LinkedIn URL, name, title, and company, with the company's size.",
+     "inputs": [
+      "email"
+     ],
+     "optional": [],
+     "outputs": [
+      "value",
+      "first_name",
+      "last_name",
+      "title",
+      "seniority",
+      "company",
+      "company_website",
+      "company_linkedin",
+      "employees",
+      "country"
+     ],
+     "fields": [
+      "first_name",
+      "last_name",
+      "title",
+      "seniority",
+      "company",
+      "company_website",
+      "company_linkedin",
+      "employees",
+      "country"
+     ],
+     "job": "linkedin_url",
+     "tested": "2026-12-20"
+    },
+    "email_to_linkedin": {
+     "doc": "The LinkedIn URL behind an email address.",
+     "inputs": [
+      "email"
+     ],
+     "optional": [],
+     "outputs": [
+      "value"
+     ],
+     "fields": [],
+     "job": "linkedin_url",
+     "tested": "2026-12-20"
+    },
+    "mobile": {
+     "doc": "A US mobile number from a LinkedIn profile. Uses phone tokens (50 free), not ordinary ones.",
+     "inputs": [
+      "linkedin_url"
+     ],
+     "optional": [],
+     "outputs": [
+      "value",
+      "validated"
+     ],
+     "fields": [
+      "validated"
+     ],
+     "job": "phone",
+     "tested": "2026-12-20"
+    }
+   },
+   "key_set": true
+  },
+  "peopledatalabs": {
+   "name": "People Data Labs",
+   "source": "shipped",
+   "path": "/Users/you/listmason/listmason/providers/peopledatalabs.toml",
+   "kinds": [
+    "data"
+   ],
+   "docs": "https://docs.peopledatalabs.com",
+   "tested": "2026-12-20",
+   "key_env": "PDL_API_KEY",
+   "billing": "Credits: 1 per record found (the free plan has 100 a month); a miss (404) is free. Set cost_per_hit to what a credit costs you so the run's cap counts them.",
+   "pricing": "credits",
+   "cost_per_hit": 0.0,
+   "actions": {
+    "person": {
+     "doc": "A person's profile from any of: a LinkedIn URL, an email, or a full name with a company. likelihood (1 to 10) says how sure the match is.",
+     "inputs": [],
+     "optional": [
+      "linkedin_url",
+      "email",
+      "name",
+      "company"
+     ],
+     "outputs": [
+      "value",
+      "title",
+      "role",
+      "company",
+      "company_website",
+      "linkedin_url",
+      "country",
+      "work_email",
+      "mobile",
+      "likelihood"
+     ],
+     "fields": [
+      "title",
+      "role",
+      "company",
+      "company_website",
+      "linkedin_url",
+      "country",
+      "work_email",
+      "mobile",
+      "likelihood"
+     ],
+     "job": "person",
+     "tested": "2026-12-20"
+    },
+    "company": {
+     "doc": "A company's profile from its website: size, headcount, industry, founding year, LinkedIn page, funding.",
+     "inputs": [
+      "domain"
+     ],
+     "optional": [],
+     "outputs": [
+      "value",
+      "size",
+      "employees",
+      "industry",
+      "founded",
+      "country",
+      "linkedin_url",
+      "funding_stage",
+      "funding_raised",
+      "likelihood"
+     ],
+     "fields": [
+      "size",
+      "employees",
+      "industry",
+      "founded",
+      "country",
+      "linkedin_url",
+      "funding_stage",
+      "funding_raised",
+      "likelihood"
+     ],
+     "job": "company",
+     "tested": "2026-12-20"
+    }
+   },
+   "key_set": false
+  },
+  "zerobounce": {
+   "name": "ZeroBounce",
+   "source": "shipped",
+   "path": "/Users/you/listmason/listmason/providers/zerobounce.toml",
+   "kinds": [
+    "verify"
+   ],
+   "docs": "https://www.zerobounce.net/docs/email-validation-api-quickstart",
+   "tested": "2026-12-20",
+   "key_env": "ZEROBOUNCE_API_KEY",
+   "billing": "Prepaid credits, 1 per check (unknown results are refunded); 100 free a month.",
+   "pricing": "credits",
+   "cost_per_hit": 0.0,
+   "actions": {
+    "verify": {
+     "doc": "Whether an address is safe to send to. reason is ZeroBounce's sub-status (mailbox_not_found, role_based, disposable).",
+     "inputs": [
+      "email"
+     ],
+     "optional": [],
+     "outputs": [
+      "value",
+      "reason",
+      "free",
+      "did_you_mean"
+     ],
+     "fields": [
+      "reason",
+      "free",
+      "did_you_mean"
+     ],
+     "job": "verify_email",
+     "tested": "2026-12-20"
+    }
+   },
+   "key_set": false
+  }
+ },
+ "jobs": {
+  "work_email": {
+   "label": "Work email",
+   "group": "Find",
+   "doc": "From a LinkedIn URL, or a name and a company",
+   "verify": true,
+   "waterfall": true
+  },
+  "personal_email": {
+   "label": "Personal email",
+   "group": "Find",
+   "doc": "From a LinkedIn URL",
+   "verify": true,
+   "waterfall": true
+  },
+  "any_email": {
+   "label": "Best email, work or personal",
+   "group": "Find",
+   "doc": "Work first, personal when there is none",
+   "verify": true,
+   "waterfall": true
+  },
+  "phone": {
+   "label": "Phone number",
+   "group": "Find",
+   "doc": "Mobile or direct, mostly US",
+   "waterfall": true
+  },
+  "linkedin_url": {
+   "label": "Person's LinkedIn URL",
+   "group": "Find",
+   "doc": "From an email, or a name and a company",
+   "waterfall": true
+  },
+  "company_linkedin": {
+   "label": "Company's LinkedIn page",
+   "group": "Find",
+   "doc": "From a website or a company name",
+   "waterfall": true
+  },
+  "best_contact": {
+   "label": "Best contact at a company",
+   "group": "Find",
+   "doc": "By job titles, tried in order"
+  },
+  "person": {
+   "label": "Person profile",
+   "group": "Enrich",
+   "doc": "Title, seniority, location, company"
+  },
+  "company": {
+   "label": "Company profile",
+   "group": "Enrich",
+   "doc": "Industry, headcount, revenue, LinkedIn page"
+  },
+  "verify_email": {
+   "label": "Verify email",
+   "group": "Check",
+   "doc": "Safe, risky, invalid, or unknown"
+  }
+ },
+ "user_providers_dir": "/Users/you/.listmason/providers",
+ "user_senders_dir": "/Users/you/.listmason/senders",
+ "debounce_key_set": true,
+ "models": [
+  "claude-fable-5",
+  "claude-fable-5-1",
+  "claude-fable-5-2",
+  "claude-haiku-4-5",
+  "claude-haiku-5-5",
+  "claude-opus-4-6",
+  "claude-opus-4-7",
+  "claude-opus-4-8",
+  "claude-opus-5",
+  "claude-opus-5-5",
+  "claude-opus-5-6",
+  "claude-sonnet-4-6",
+  "claude-sonnet-5",
+  "claude-sonnet-5-5",
+  "claude-sonnet-5-6",
+  "gpt-4.1",
+  "gpt-4.1-mini",
+  "gpt-4o-mini",
+  "gpt-5-mini",
+  "gpt-5-nano",
+  "gpt-5.2",
+  "gpt-5.4",
+  "gpt-5.4-mini",
+  "gpt-5.5",
+  "gpt-5.6-luna",
+  "gpt-5.6-sol",
+  "gpt-5.6-terra",
+  "gpt-6-astra",
+  "gpt-6-luna",
+  "gpt-6-sol",
+  "gpt-6.1-sol",
+  "gpt-6.1-terra",
+  "gpt-6.2-astra",
+  "gpt-6.2-sol"
+ ],
+ "job": null
+}

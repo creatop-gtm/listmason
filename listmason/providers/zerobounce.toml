@@ -1,0 +1,29 @@
+# ZeroBounce: email verification. Tested live on 2026-12-20.
+# Use it from a verify column: provider = "zerobounce".
+
+name = "ZeroBounce"
+kinds = ["verify"]
+site = "https://www.zerobounce.net"
+docs = "https://www.zerobounce.net/docs/email-validation-api-quickstart"
+tested = "2026-12-20"
+base_url = "https://api.zerobounce.net/v2"
+key_env = "ZEROBOUNCE_API_KEY"
+rate_per_second = 20
+max_workers = 10
+default_workers = 4
+cost_per_hit = 0.0
+pricing = "credits"
+billing = "Prepaid credits, 1 per check (unknown results are refunded); 100 free a month."
+
+[actions.verify]
+doc = "Whether an address is safe to send to. reason is ZeroBounce's sub-status (mailbox_not_found, role_based, disposable)."
+job = "verify_email"
+method = "GET"
+path = "/validate"
+inputs = ["email"]
+clean = { email = "email" }
+params = { api_key = "{{key}}", email = "{{email}}", ip_address = "" }
+value = "status"
+fields = { reason = "sub_status", free = "free_email", did_you_mean = "did_you_mean" }
+# do_not_mail covers role, disposable, and toxic addresses; abuse is known complainers.
+verdicts = { valid = "safe", "catch-all" = "risky", invalid = "invalid", spamtrap = "invalid", abuse = "invalid", do_not_mail = "invalid", unknown = "unknown" }

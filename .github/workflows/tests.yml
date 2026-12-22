@@ -1,0 +1,49 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: python -m pip install httpx anthropic trafilatura openai playwright
+      - run: python -m playwright install --with-deps chromium
+      - name: The test suite
+        run: python -m unittest discover -s tests
+      - name: The app starts, serves its page, and keeps running
+        if: always()
+        run: |
+          python -m listmason app examples --no-browser
+          curl --fail --silent http://127.0.0.1:8765/api/workspace
+          curl --fail --silent http://127.0.0.1:8765/ | grep -i "<title>ListMason"
+          python -m listmason app examples --no-browser | grep reused
+      - name: The Windows shortcut opens the app
+        if: always() && runner.os == 'Windows'
+        run: |
+          mkdir -p "$RUNNER_TEMP/shortcut"
+          python scripts/install-app-windows.py "$RUNNER_TEMP/my tables" --to "$RUNNER_TEMP/shortcut"
+          python scripts/install-app-windows.py "$RUNNER_TEMP/my tables"
+          powershell -NoProfile -Command "Start-Process -FilePath (Join-Path \$env:RUNNER_TEMP 'shortcut\ListMason.lnk')"
+          for i in $(seq 1 30); do
+            curl --silent http://127.0.0.1:8765/api/workspace | grep -q "my tables" && echo "The shortcut opened it." && exit 0
+            sleep 1
+          done
+          echo "The shortcut did not open the app"; exit 1

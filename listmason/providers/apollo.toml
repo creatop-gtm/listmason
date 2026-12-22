@@ -1,0 +1,116 @@
+# Apollo: people, companies, emails, phones, and the best contact, with a master API key.
+# Tested live on 2026-12-20. Sending to Apollo is separate: `listmason send`.
+
+name = "Apollo"
+kinds = ["data"]
+site = "https://www.apollo.io"
+docs = "https://docs.apollo.io/reference/people-enrichment"
+tested = "2026-12-20"
+notes = "Needs a master API key; a free account must be registered with a work email. Apollo allows each endpoint 200 calls a minute, 400 an hour, and 2,000 a day."
+base_url = "https://api.apollo.io/api/v1"
+key_env = "APOLLO_API_KEY"
+headers = { "X-Api-Key" = "{{key}}", "Cache-Control" = "no-cache" }
+rate_per_second = 3
+max_workers = 8
+default_workers = 4
+cost_per_hit = 0.0
+pricing = "credits"
+billing = "Credits from the Apollo plan: 1 per person or company found, and 8 more for a mobile; a miss is free, and so is the search behind best contact. Set cost_per_hit to what a credit costs you so the run's cap counts them."
+
+[actions.person]
+doc = "A person's email and profile from any of: LinkedIn URL, email, or first and last name with the company's domain. email_status: verified is the one to send to."
+job = "work_email"
+path = "/people/match"
+optional = ["linkedin_url", "email", "first_name", "last_name", "name", "domain", "company"]
+clean = { linkedin_url = "linkedin", email = "email", domain = "domain" }
+json = { linkedin_url = "{{linkedin_url}}", email = "{{email}}", first_name = "{{first_name}}", last_name = "{{last_name}}", name = "{{name}}", domain = "{{domain}}", organization_name = "{{company}}", reveal_personal_emails = false }
+# A miss comes back as the names sent, with nothing else.
+found = "person.linkedin_url"
+value = "person.email"
+fields = { email_status = "person.email_status", full_name = "person.name", title = "person.title", seniority = "person.seniority", linkedin_url = "person.linkedin_url", city = "person.city", country = "person.country", company = "person.organization.name", company_domain = "person.organization.primary_domain", employees = "person.organization.estimated_num_employees" }
+
+[actions.profile]
+doc = "A person's profile from any of: LinkedIn URL, email, or first and last name with the company's domain. The same lookup as person, with the name as its answer."
+job = "person"
+path = "/people/match"
+optional = ["linkedin_url", "email", "first_name", "last_name", "name", "domain", "company"]
+clean = { linkedin_url = "linkedin", email = "email", domain = "domain" }
+json = { linkedin_url = "{{linkedin_url}}", email = "{{email}}", first_name = "{{first_name}}", last_name = "{{last_name}}", name = "{{name}}", domain = "{{domain}}", organization_name = "{{company}}", reveal_personal_emails = false }
+found = "person.linkedin_url"
+value = "person.name"
+fields = { first_name = "person.first_name", last_name = "person.last_name", title = "person.title", headline = "person.headline", seniority = "person.seniority", linkedin_url = "person.linkedin_url", email = "person.email", email_status = "person.email_status", city = "person.city", country = "person.country", company = "person.organization.name", company_domain = "person.organization.primary_domain", employees = "person.organization.estimated_num_employees" }
+
+[actions.linkedin_url]
+doc = "A person's LinkedIn URL from their email, or their name with the company's domain or name."
+job = "linkedin_url"
+path = "/people/match"
+optional = ["email", "first_name", "last_name", "name", "domain", "company"]
+clean = { email = "email", domain = "domain" }
+json = { email = "{{email}}", first_name = "{{first_name}}", last_name = "{{last_name}}", name = "{{name}}", domain = "{{domain}}", organization_name = "{{company}}", reveal_personal_emails = false }
+found = "person.linkedin_url"
+value = "person.linkedin_url"
+fields = { full_name = "person.name", title = "person.title", company = "person.organization.name", email = "person.email" }
+
+[actions.best_contact]
+doc = "One person at a company who holds any of your titles, similar titles included. The search is free; the person found is 1 credit."
+job = "best_contact"
+tested = "2026-12-21"
+path = "/mixed_people/api_search"
+inputs = ["domain", "titles"]
+clean = { domain = "domain" }
+json = { q_organization_domains_list = ["{{domain}}"], person_titles = "{{titles:list}}", page = 1, per_page = 1 }
+value = "person.linkedin_url"
+found = "person.linkedin_url"
+fields = { full_name = "person.name", first_name = "person.first_name", last_name = "person.last_name", title = "person.title", headline = "person.headline", email = "person.email", email_status = "person.email_status" }
+
+[actions.best_contact.then]
+id = "people.0.id"
+path = "/people/match"
+json = { id = "{{id}}", reveal_personal_emails = false }
+
+[actions.phone]
+doc = "A phone number from a LinkedIn URL, an email, or a name with the company. 8 credits for a mobile, on top of 1 for the person. Takes up to a few minutes."
+job = "phone"
+tested = "2026-12-21"
+path = "/people/match"
+optional = ["linkedin_url", "email", "first_name", "last_name", "name", "domain", "company"]
+clean = { linkedin_url = "linkedin", email = "email", domain = "domain" }
+json = { linkedin_url = "{{linkedin_url}}", email = "{{email}}", first_name = "{{first_name}}", last_name = "{{last_name}}", name = "{{name}}", domain = "{{domain}}", organization_name = "{{company}}", reveal_personal_emails = false, reveal_phone_number = true, poll_only = true }
+found = "webhook_result.people.0.phone_numbers.0.sanitized_number"
+value = "webhook_result.people.0.phone_numbers.0.sanitized_number"
+fields = { type = "webhook_result.people.0.phone_numbers.0.type_cd", status = "webhook_result.people.0.phone_numbers.0.status_cd" }
+
+[actions.phone.poll]
+id = "request_id_str"
+starts = "phone_enrichment.status"   # anything but pending: Apollo has no number to look for
+starts_is = "pending"
+method = "GET"
+path = "/webhook_result/{{id}}"
+status = "webhook_status"
+pending = ["in_progress"]
+pending_404 = true                   # "not ready yet" comes as a 404
+every = 10
+max_wait = 300
+
+[actions.company_linkedin]
+doc = "A company's LinkedIn page from its domain."
+job = "company_linkedin"
+method = "GET"
+path = "/organizations/enrich"
+inputs = ["domain"]
+clean = { domain = "domain" }
+params = { domain = "{{domain}}" }
+found = "organization.linkedin_url"
+value = "organization.linkedin_url"
+fields = { name = "organization.name" }
+
+[actions.company]
+doc = "A company's profile from its domain: industry, headcount, location, LinkedIn page, revenue, funding."
+job = "company"
+method = "GET"
+path = "/organizations/enrich"
+inputs = ["domain"]
+clean = { domain = "domain" }
+params = { domain = "{{domain}}" }
+value = "organization.name"
+fields = { industry = "organization.industry", employees = "organization.estimated_num_employees", country = "organization.country", city = "organization.city", linkedin_url = "organization.linkedin_url", founded = "organization.founded_year", revenue = "organization.annual_revenue_printed", funding = "organization.total_funding_printed", description = "organization.short_description" }

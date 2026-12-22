@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review</title>
+<style>
+  :root {
+    --bg: #f6f6f4; --panel: #ffffff; --line: #e2e1dc; --ink: #1b1b19; --soft: #5f5e58; --faint: #8a8982;
+    --accent: #2b59c3; --accent-soft: #e8eefb;
+    --good: #1f7a4a; --good-soft: #e3f3ea; --bad: #b3261e; --bad-soft: #fbe9e7;
+    --warn: #8a5a00; --warn-soft: #fbf1d9; --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+
+  header.top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 16px; padding: 10px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  header.top h1 { margin: 0; font-size: 16px; font-weight: 650; white-space: nowrap; }
+  header.top .meta { color: var(--soft); font-size: 13px; white-space: nowrap; }
+  .tabs { display: flex; gap: 4px; margin-left: 8px; }
+  .tabs button { border: 1px solid transparent; background: none; padding: 6px 14px; border-radius: 8px; font-size: 14px; color: var(--soft); }
+  .tabs button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .spacer { flex: 1; }
+  .tally { font-size: 13px; color: var(--soft); white-space: nowrap; }
+  .tally b { color: var(--ink); }
+  .primary { background: var(--accent); color: #fff; border: 0; padding: 8px 16px; border-radius: 8px; font-size: 14px; font-weight: 600; }
+  .primary:hover { filter: brightness(1.08); }
+
+  .layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); height: calc(100vh - 57px); }
+  aside { border-right: 1px solid var(--line); background: var(--panel); overflow-y: auto; }
+  aside .filter { position: sticky; top: 0; background: var(--panel); padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  aside select { width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-size: 14px; }
+  .rowitem { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 8px; align-items: center; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); background: none; padding: 10px 14px; }
+  .rowitem:hover { background: #fafaf8; }
+  .rowitem.on { background: var(--accent-soft); }
+  .rowitem .num { color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .rowitem .name { font-size: 14px; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rowitem .sub { font-size: 12px; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #cfcec8; }
+  .dot.approve { background: var(--good); } .dot.reject { background: var(--bad); }
+
+  main { overflow-y: auto; padding: 28px 32px 80px; }
+  #view-prompts { height: calc(100vh - 57px); }
+  .read { max-width: 820px; margin: 0 auto; }
+  h2.title { margin: 0 0 4px; font-size: 26px; line-height: 1.2; }
+  .crumbs { color: var(--soft); font-size: 14px; margin-bottom: 20px; }
+  .context { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 0 0 24px; font-size: 14px; }
+  .context dt { color: var(--soft); } .context dd { margin: 0; overflow-wrap: anywhere; }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; margin: 0 0 16px; }
+  .card > summary, .card > .head { display: flex; align-items: center; gap: 10px; padding: 14px 18px; list-style: none; cursor: default; }
+  details.card > summary { cursor: pointer; }
+  details.card > summary::-webkit-details-marker { display: none; }
+  details.card > summary::before { content: "▸"; color: var(--faint); font-size: 12px; }
+  details.card[open] > summary::before { content: "▾"; }
+  .step { font-size: 12px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--soft); }
+  .label { font-weight: 650; font-size: 16px; }
+  .kind { font-size: 12px; color: var(--faint); font-family: var(--mono); }
+  .badge { font-size: 12px; padding: 2px 9px; border-radius: 999px; background: #eeede9; color: var(--soft); white-space: nowrap; }
+  .badge.ok { background: var(--good-soft); color: var(--good); } .badge.warn { background: var(--warn-soft); color: var(--warn); }
+  .badge.bad { background: var(--bad-soft); color: var(--bad); }
+  .body { padding: 0 18px 18px; }
+  .body.clip { max-height: 300px; overflow: hidden; position: relative; }
+  .body.clip::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 70px; background: linear-gradient(transparent, var(--panel)); }
+  .more { margin: 0 18px 16px; border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 5px 12px; font-size: 13px; color: var(--accent); }
+  .why { margin: 0 18px 16px; padding: 10px 14px; background: var(--warn-soft); color: var(--warn); border-radius: 8px; font-size: 14px; }
+  .none { color: var(--faint); font-style: italic; }
+  .seeprompt { border: 0; background: none; color: var(--accent); font-size: 13px; padding: 0; }
+  .notice { background: var(--warn-soft); color: var(--warn); font-size: 14px; padding: 8px 20px; border-bottom: 1px solid var(--line); }
+
+  .prose { overflow-wrap: anywhere; }
+  .prose p { margin: 0 0 12px; } .prose p:last-child { margin-bottom: 0; }
+  .prose h3, .prose h4, .prose h5 { margin: 20px 0 8px; line-height: 1.3; } .prose h3 { font-size: 19px; } .prose h4 { font-size: 17px; } .prose h5 { font-size: 16px; }
+  .prose h3:first-child, .prose h4:first-child, .prose h5:first-child { margin-top: 0; }
+  .prose ul, .prose ol { margin: 0 0 12px; padding-left: 24px; } .prose li { margin: 3px 0; }
+  .prose blockquote { margin: 0 0 12px; padding: 2px 14px; border-left: 3px solid var(--line); color: var(--soft); }
+  .prose code { font-family: var(--mono); font-size: 14px; background: #f1f0ec; padding: 1px 5px; border-radius: 4px; }
+  .prose pre { margin: 0 0 12px; padding: 12px 14px; background: #f7f6f2; border-radius: 8px; overflow-x: auto; font: 13px/1.5 var(--mono); white-space: pre; }
+  .prose .tpl { background: var(--accent-soft); color: var(--accent); padding: 0 4px; border-radius: 4px; font-family: var(--mono); font-size: 14px; }
+  .plain { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+  .review { border-color: var(--accent); }
+  .review label { display: block; font-size: 13px; font-weight: 600; color: var(--soft); margin: 14px 0 6px; }
+  .review textarea { width: 100%; min-height: 96px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; resize: vertical; line-height: 1.5; background: #fff; }
+  .review textarea.changed { border-color: var(--accent); background: #fbfcff; }
+  .review input[type=text] { width: 100%; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  .under { display: flex; gap: 12px; align-items: center; font-size: 13px; color: var(--soft); margin-top: 6px; }
+  .under button { border: 0; background: none; color: var(--accent); padding: 0; font-size: 13px; }
+  .choice { display: flex; gap: 10px; margin-top: 6px; }
+  .choice button { flex: 1; padding: 10px; border-radius: 8px; border: 1px solid var(--line); background: #fff; font-weight: 600; }
+  .choice button.approve.on { background: var(--good); border-color: var(--good); color: #fff; }
+  .choice button.reject.on { background: var(--bad); border-color: var(--bad); color: #fff; }
+  .nav { display: flex; justify-content: space-between; align-items: center; margin-top: 18px; }
+  .nav button { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 8px 14px; font-size: 14px; }
+  .nav .hint { font-size: 12px; color: var(--faint); }
+  kbd { font-family: var(--mono); font-size: 12px; background: #eeede9; border-radius: 4px; padding: 1px 5px; }
+
+  .intro { color: var(--soft); margin: 0 0 24px; }
+  .settings { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; font-size: 14px; margin: 0 0 14px; }
+  .settings dt { color: var(--soft); font-family: var(--mono); font-size: 13px; } .settings dd { margin: 0; overflow-wrap: anywhere; }
+  .ptitle { font-size: 12px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--soft); margin: 18px 0 8px; display: flex; gap: 10px; align-items: baseline; }
+  .ptitle span { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--faint); }
+  .ptext { border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; background: #fdfdfb; }
+  .toc { font-size: 14px; margin: 0 0 12px; padding: 10px 14px; background: #f7f6f2; border-radius: 8px; }
+  .toc a { color: var(--accent); text-decoration: none; display: inline-block; margin: 2px 14px 2px 0; }
+  .statline { font-size: 14px; color: var(--soft); margin: 0 0 12px; }
+
+  dialog { border: 1px solid var(--line); border-radius: 12px; padding: 22px; width: min(640px, 92vw); }
+  dialog::backdrop { background: rgba(20, 20, 18, .35); }
+  dialog h3 { margin: 0 0 8px; } dialog p { margin: 0 0 12px; color: var(--soft); font-size: 14px; }
+  dialog textarea { width: 100%; height: 160px; font: 12px/1.4 var(--mono); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+  dialog .row { display: flex; gap: 10px; justify-content: flex-end; margin-top: 12px; }
+  dialog .row button { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 8px 14px; }
+  @media (max-width: 860px) { #view-prompts { height: auto; } .layout { grid-template-columns: 1fr; height: auto; } aside { max-height: 38vh; border-right: 0; border-bottom: 1px solid var(--line); } main { padding: 20px 16px 60px; } header.top { flex-wrap: wrap; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1 id="h-title">Review</h1>
+  <span class="meta" id="h-meta"></span>
+  <div class="tabs">
+    <button id="tab-rows" class="on">Rows</button>
+    <button id="tab-prompts">Prompts and settings</button>
+  </div>
+  <div class="spacer"></div>
+  <span class="tally" id="tally"></span>
+  <button class="primary" id="save">Save decisions</button>
+</header>
+<div class="notice" id="nostore" hidden>This view cannot remember your decisions if the page reloads. Open the file in your own browser to have them kept as you go, or press Save decisions before leaving.</div>
+<div class="layout" id="view-rows">
+  <aside>
+    <div class="filter">
+      <select id="filter">
+        <option value="all">All rows</option>
+        <option value="undecided">Not decided yet</option>
+        <option value="filled">Has finished text</option>
+        <option value="blank">No finished text</option>
+        <option value="approve">Approved by me</option>
+        <option value="reject">Rejected by me</option>
+      </select>
+    </div>
+    <div id="list"></div>
+  </aside>
+  <main id="main"><div class="read" id="row"></div></main>
+</div>
+<main id="view-prompts" hidden><div class="read" id="prompts"></div></main>
+
+<dialog id="saved">
+  <h3>Decisions saved</h3>
+  <p id="saved-text"></p>
+  <textarea id="saved-json" readonly></textarea>
+  <div class="row"><button id="copy">Copy</button><button id="close">Close</button></div>
+</dialog>
+
+<script id="data" type="application/json">/*LISTMASON_DATA*/null</script>
+<script>
+(function () {
+  "use strict";
+  var D = JSON.parse(document.getElementById("data").textContent);
+  if (!D) { document.body.innerHTML = "<p style='padding:40px'>This page has no run data in it.</p>"; return; }
+  var KEY = "listmason-review:" + D.id;
+  var state = {};
+  var canStore = true;
+  try { state = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; localStorage.setItem(KEY, JSON.stringify(state)); }
+  catch (e) { state = {}; canStore = false; }
+  var current = 0, filter = "all";
+  var stepByName = {};
+  D.steps.forEach(function (s) { stepByName[s.name] = s; });
+
+  function $(id) { return document.getElementById(id); }
+  function esc(t) { return String(t == null ? "" : t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  function words(t) { t = (t || "").trim(); return t ? t.split(/\s+/).length : 0; }
+  function persist() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+  function entry(row) { var k = String(row.row); if (!state[k]) state[k] = { decision: "", note: "", edits: {} }; return state[k]; }
+  function peek(row) { return state[String(row.row)] || { decision: "", note: "", edits: {} }; }
+  function cell(row, name) { return (row.cells && row.cells[name]) || { value: "", fields: {}, status: "", error: "" }; }
+  function finished(row) { var name = D.edit[0]; var e = peek(row).edits; return name ? (e[name] != null ? e[name] : cell(row, name).value) : ""; }
+  function title(row) { var first = D.show[0]; return (first && row.context[first.name]) || ("Row " + row.row); }
+
+  // ---- a small, safe renderer for the markdown that models and briefs use ----
+  function inline(t) {
+    return esc(t)
+      .replace(/\{\{[^{}]+\}\}/g, function (m) { return '<span class="tpl">' + m + "</span>"; })
+      .replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/(^|[\s(])\*([^*\s][^*]*)\*(?=[\s).,;:!?]|$)/g, "$1<em>$2</em>");
+  }
+  function md(text, anchors) {
+    var lines = String(text || "").replace(/\r/g, "").split("\n"), out = [], para = [], list = null, quote = [], pre = null;
+    function flushPara() { if (para.length) { out.push("<p>" + para.map(inline).join("<br>") + "</p>"); para = []; } }
+    function flushList() { if (list) { out.push("<" + list.tag + ">" + list.items.map(function (i) { return "<li>" + inline(i) + "</li>"; }).join("") + "</" + list.tag + ">"); list = null; } }
+    function flushQuote() { if (quote.length) { out.push("<blockquote>" + quote.map(inline).join("<br>") + "</blockquote>"); quote = []; } }
+    function flushAll() { flushPara(); flushList(); flushQuote(); }
+    lines.forEach(function (line) {
+      if (pre) { if (/^\s*```/.test(line)) { out.push("<pre>" + esc(pre.join("\n")) + "</pre>"); pre = null; } else pre.push(line); return; }
+      if (/^\s*```/.test(line)) { flushAll(); pre = []; return; }
+      var m;
+      if (!line.trim()) { flushAll(); return; }
+      if ((m = /^(#{1,4})\s+(.*)$/.exec(line))) {
+        flushAll(); var level = Math.min(5, m[1].length + 2), id = "";
+        if (anchors) { id = anchors.prefix + anchors.items.length; anchors.items.push({ id: id, text: m[2].replace(/[*`]/g, "") }); }
+        out.push("<h" + level + (id ? ' id="' + id + '"' : "") + ">" + inline(m[2]) + "</h" + level + ">"); return;
+      }
+      if (/^\s*\|.*\|\s*$/.test(line)) { flushPara(); flushList(); flushQuote(); if (out.length && /^<pre data-t/.test(out[out.length - 1])) { out[out.length - 1] = out[out.length - 1].replace(/<\/pre>$/, "\n" + esc(line) + "</pre>"); } else out.push('<pre data-t="1">' + esc(line) + "</pre>"); return; }
+      if ((m = /^\s*>\s?(.*)$/.exec(line))) { flushPara(); flushList(); quote.push(m[1]); return; }
+      if ((m = /^\s*(?:[-*•]|(\d+)[.)])\s+(.*)$/.exec(line))) {
+        flushPara(); flushQuote(); var tag = m[1] ? "ol" : "ul";
+        if (!list || list.tag !== tag) { flushList(); list = { tag: tag, items: [] }; }
+        list.items.push(m[2]); return;
+      }
+      if (list && /^\s{2,}\S/.test(line)) { list.items[list.items.length - 1] += " " + line.trim(); return; }
+      // A short line ending in a colon, standing alone, is a heading in a plain-text prompt.
+      if (anchors && /^[A-Z][^.!?]{2,70}:$/.test(line.trim()) && !para.length) {
+        flushAll(); var hid = anchors.prefix + anchors.items.length; anchors.items.push({ id: hid, text: line.trim().replace(/:$/, "") });
+        out.push('<h4 id="' + hid + '">' + inline(line.trim()) + "</h4>"); return;
+      }
+      flushList(); flushQuote(); para.push(line);
+    });
+    if (pre) out.push("<pre>" + esc(pre.join("\n")) + "</pre>");
+    flushAll();
+    return out.join("");
+  }
+
+  // ---- rows ----
+  function matches(row) {
+    var d = peek(row).decision, has = !!finished(row).trim();
+    if (filter === "undecided") return !d;
+    if (filter === "filled") return has;
+    if (filter === "blank") return !has;
+    if (filter === "approve" || filter === "reject") return d === filter;
+    return true;
+  }
+  function renderList() {
+    var html = "";
+    D.rows.forEach(function (row, i) {
+      if (!matches(row)) return;
+      var text = finished(row).trim(), d = peek(row).decision;
+      html += '<button class="rowitem' + (i === current ? " on" : "") + '" data-i="' + i + '">' +
+        '<span class="num">' + row.row + "</span>" +
+        '<span><div class="name">' + esc(title(row)) + '</div><div class="sub">' + (text ? esc(text) : "no finished text") + "</div></span>" +
+        '<span class="dot ' + esc(d) + '" title="' + (d || "not decided") + '"></span></button>';
+    });
+    $("list").innerHTML = html || '<p style="padding:16px;color:var(--soft);font-size:14px">No rows match this filter.</p>';
+    var tally = { approve: 0, reject: 0 };
+    D.rows.forEach(function (row) { var d = peek(row).decision; if (tally[d] != null) tally[d]++; });
+    $("tally").innerHTML = "<b>" + tally.approve + "</b> approved · <b>" + tally.reject + "</b> rejected · <b>" + (D.rows.length - tally.approve - tally.reject) + "</b> to go";
+  }
+  function badge(c) {
+    if (c.status === "ok") return '<span class="badge ok">filled</span>';
+    if (c.status === "empty") return '<span class="badge warn">left blank</span>';
+    if (c.status === "skipped") return '<span class="badge">skipped</span>';
+    if (c.status === "error") return '<span class="badge bad">failed</span>';
+    if (c.status === "not_run") return '<span class="badge">not run</span>';
+    return "";
+  }
+  function stepCard(row, step) {
+    var c = cell(row, step.name), value = c.value || "", open = step.kept ? " open" : "";
+    var head = '<span class="step">Step ' + step.number + '</span><span class="label">' + esc(step.label) + '</span><span class="kind">' + esc(step.type) + "</span>" +
+      (step.texts.length ? '<button class="seeprompt" data-prompt="' + (step.number - 1) + '">see the prompt</button>' : "") +
+      '<span class="spacer"></span>' + (c.truncated ? '<span class="badge warn">cut off at the length limit</span>' : "") +
+      (c.reviewed ? '<span class="badge">changed by an earlier review</span>' : "") + badge(c);
+    var body;
+    if (value.trim()) body = step.type === "ai" ? '<div class="prose">' + md(value) + "</div>" : '<div class="plain">' + esc(value) + "</div>";
+    else body = '<div class="none">' + (c.status === "skipped" ? "Did not run: " + esc(c.error || "an input was empty") + "." : c.status === "error" ? esc(c.error) : "Nothing here.") + "</div>";
+    var extra = "";
+    var notes = c.fields && (c.fields.notes || c.fields.flags);
+    if (notes) extra += '<div class="why">' + esc(c.fields.notes || c.fields.flags) + "</div>";
+    Object.keys(c.fields || {}).forEach(function (f) {
+      if (f === "notes" || f === "flags" || !c.fields[f]) return;
+      extra += '<div class="body" style="padding-top:0"><span class="step">' + esc(f) + '</span><div class="plain">' + esc(c.fields[f]) + "</div></div>";
+    });
+    var long = value.length > 900;
+    return '<details class="card"' + open + "><summary>" + head + "</summary>" +
+      '<div class="body' + (long ? " clip" : "") + '">' + body + "</div>" +
+      (long ? '<button class="more" data-more="1">Show all</button>' : "") + extra + "</details>";
+  }
+  function renderRow() {
+    var row = D.rows[current];
+    if (!row) { $("row").innerHTML = ""; return; }
+    var e = peek(row), html = '<h2 class="title">' + esc(title(row)) + '</h2><div class="crumbs">Row ' + row.row + " of the list · " + (current + 1) + " of " + D.rows.length + " in this " + esc(D.mode) + "</div>";
+    if (D.show.length) {
+      html += '<dl class="context">';
+      D.show.forEach(function (c) { html += "<dt>" + esc(c.label) + "</dt><dd>" + esc(row.context[c.name]) + "</dd>"; });
+      html += "</dl>";
+    }
+    D.steps.forEach(function (step) { html += stepCard(row, step); });
+    html += '<div class="card review"><div class="head"><span class="label">Your review</span></div><div class="body">';
+    D.edit.forEach(function (name) {
+      var original = cell(row, name).value || "", now = e.edits[name] != null ? e.edits[name] : original, step = stepByName[name] || { label: name };
+      html += "<label>" + esc(step.label) + ", as it will be used</label>" +
+        '<textarea data-edit="' + esc(name) + '" class="' + (now !== original ? "changed" : "") + '" placeholder="Blank. Type here to write one yourself.">' + esc(now) + "</textarea>" +
+        '<div class="under"><span data-count="' + esc(name) + '">' + words(now) + " words</span>" +
+        '<button data-reset="' + esc(name) + '"' + (now !== original ? "" : " hidden") + ">Undo my edit</button></div>";
+    });
+    html += "<label>Your decision</label>" +
+      '<div class="choice"><button class="approve' + (e.decision === "approve" ? " on" : "") + '" data-decide="approve">Approve</button>' +
+      '<button class="reject' + (e.decision === "reject" ? " on" : "") + '" data-decide="reject">Reject</button></div>' +
+      "<label>Note for the next run (optional)</label>" + '<input type="text" data-note="1" value="' + esc(e.note) + '" placeholder="What is wrong, or what to do differently">' +
+      '<div class="nav"><button data-go="-1">← Previous</button><span class="hint"><kbd>←</kbd> <kbd>→</kbd> move · <kbd>A</kbd> approve · <kbd>R</kbd> reject</span><button data-go="1">Next →</button></div>' +
+      "</div></div>";
+    $("row").innerHTML = html;
+    $("main").scrollTop = 0;
+  }
+  function go(delta) {
+    var i = current;
+    for (;;) { i += delta; if (i < 0 || i >= D.rows.length) return; if (matches(D.rows[i])) break; }
+    current = i; renderList(); renderRow();
+    var on = document.querySelector(".rowitem.on"); if (on) on.scrollIntoView({ block: "nearest" });
+  }
+  function decide(value) {
+    var row = D.rows[current]; if (!row) return;
+    var e = entry(row); e.decision = e.decision === value ? "" : value; persist(); renderList(); renderRow();
+  }
+
+  $("list").addEventListener("click", function (ev) {
+    var b = ev.target.closest(".rowitem"); if (!b) return;
+    current = +b.getAttribute("data-i"); renderList(); renderRow();
+  });
+  $("filter").addEventListener("change", function () {
+    filter = this.value;
+    if (!matches(D.rows[current])) { for (var i = 0; i < D.rows.length; i++) if (matches(D.rows[i])) { current = i; break; } }
+    renderList(); renderRow();
+  });
+  $("row").addEventListener("click", function (ev) {
+    var t = ev.target;
+    if (t.getAttribute("data-prompt")) {
+      ev.preventDefault(); tab("prompts");
+      var target = $("step-" + t.getAttribute("data-prompt")); if (target) target.scrollIntoView({ block: "start" });
+      return;
+    }
+    if (t.getAttribute("data-more")) { var body = t.previousElementSibling; var clipped = body.classList.toggle("clip"); t.textContent = clipped ? "Show all" : "Show less"; return; }
+    if (t.getAttribute("data-decide")) { decide(t.getAttribute("data-decide")); return; }
+    if (t.getAttribute("data-go")) { go(+t.getAttribute("data-go")); return; }
+    if (t.getAttribute("data-reset")) { var e = entry(D.rows[current]); delete e.edits[t.getAttribute("data-reset")]; persist(); renderList(); renderRow(); }
+  });
+  $("row").addEventListener("input", function (ev) {
+    var t = ev.target, row = D.rows[current], e = entry(row), name = t.getAttribute("data-edit");
+    if (name) {
+      var original = cell(row, name).value || "";
+      if (t.value === original) delete e.edits[name]; else e.edits[name] = t.value;
+      t.classList.toggle("changed", t.value !== original);
+      var count = document.querySelector('[data-count="' + name + '"]'); if (count) count.textContent = words(t.value) + " words";
+      var reset = document.querySelector('[data-reset="' + name + '"]'); if (reset) reset.hidden = t.value === original;
+    } else if (t.getAttribute("data-note")) { e.note = t.value; }
+    persist(); renderList();
+  });
+  document.addEventListener("keydown", function (ev) {
+    if ($("view-rows").hidden || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    var tag = (ev.target.tagName || "").toLowerCase();
+    if (tag === "textarea" || tag === "input" || tag === "select") return;
+    if (ev.key === "ArrowRight" || ev.key === "j") { go(1); ev.preventDefault(); }
+    else if (ev.key === "ArrowLeft" || ev.key === "k") { go(-1); ev.preventDefault(); }
+    else if (ev.key === "a" || ev.key === "A") decide("approve");
+    else if (ev.key === "r" || ev.key === "R") decide("reject");
+  });
+
+  // ---- prompts and settings ----
+  function renderPrompts() {
+    var html = '<h2 class="title">How each row was made</h2><p class="intro">Every step ran in this order, the same way for every row. The parts in double braces, like <span class="tpl" style="font-family:var(--mono);background:var(--accent-soft);color:var(--accent);padding:0 4px;border-radius:4px">{{company}}</span>, are filled in per row. Everything else is identical on every row.</p>';
+    D.steps.forEach(function (step, si) {
+      var s = step.stats || {}, bits = [];
+      if (s.ok != null) bits.push(s.ok + " filled");
+      if (s.empty) bits.push(s.empty + " left blank");
+      if (s.skipped) bits.push(s.skipped + " skipped");
+      if (s.error) bits.push(s.error + " failed");
+      if (s.truncated) bits.push(s.truncated + " cut off at the length limit");
+      if (s.cost_usd) bits.push("$" + Number(s.cost_usd).toFixed(4) + " spent");
+      if (s.flags && s.flags.length) bits.push("flags: " + s.flags.map(function (f) { return f.flag + " " + f.count; }).join(", "));
+      html += '<div class="card" id="step-' + si + '"><div class="head"><span class="step">Step ' + step.number + '</span><span class="label">' + esc(step.label) + '</span><span class="kind">' + esc(step.type) + "</span>" +
+        (step.kept ? "" : '<span class="badge">used by later steps, not in the output</span>') + '</div><div class="body">' +
+        (step.what ? '<p class="statline">' + esc(step.what) + "</p>" : "") +
+        (bits.length ? '<p class="statline">In this run: ' + esc(bits.join(" · ")) + ".</p>" : "");
+      if (step.settings.length) {
+        html += '<dl class="settings">';
+        step.settings.forEach(function (x) { html += "<dt>" + esc(x.key) + "</dt><dd>" + inline(x.value) + "</dd>"; });
+        html += "</dl>";
+      }
+      step.texts.forEach(function (t, ti) {
+        var anchors = { prefix: "p" + si + "-" + ti + "-", items: [] }, body = md(t.text, anchors);
+        html += '<div class="ptitle">' + esc(t.title) + "<span>" + t.text.length.toLocaleString() + " characters, " + words(t.text).toLocaleString() + " words</span></div>";
+        if (anchors.items.length > 2) html += '<div class="toc">' + anchors.items.map(function (a) { return '<a href="#' + a.id + '">' + esc(a.text) + "</a>"; }).join("") + "</div>";
+        html += '<div class="ptext prose">' + body + "</div>";
+      });
+      html += "</div></div>";
+    });
+    $("prompts").innerHTML = html;
+  }
+  function tab(which) {
+    $("view-rows").hidden = which !== "rows"; $("view-prompts").hidden = which !== "prompts";
+    $("tab-rows").className = which === "rows" ? "on" : ""; $("tab-prompts").className = which === "prompts" ? "on" : "";
+  }
+  $("tab-rows").addEventListener("click", function () { tab("rows"); });
+  $("tab-prompts").addEventListener("click", function () { tab("prompts"); });
+
+  // ---- saving ----
+  function table() {
+    var headers = [D.headers.row].concat(D.edit, [D.headers.decision, D.headers.note]);
+    var rows = D.rows.map(function (row) {
+      var e = peek(row);
+      return [String(row.row)].concat(D.edit.map(function (name) { return e.edits[name] != null ? e.edits[name] : (cell(row, name).value || ""); }), [e.decision || "", e.note || ""]);
+    });
+    return { headers: headers, rows: rows, run: D.run, saved_at: new Date().toISOString() };
+  }
+  $("save").addEventListener("click", function () {
+    var text = JSON.stringify(table(), null, 1), name = "reviewed-" + D.spec + "-" + D.run + ".json";
+    try {
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([text], { type: "application/json" })); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+    } catch (e) {}
+    $("saved-text").textContent = "A file named " + name + " was saved to your Downloads folder. Tell the agent you are done and it will apply it. If no file appeared, copy the text below and paste it into the chat instead.";
+    $("saved-json").value = text; $("saved").showModal();
+  });
+  $("copy").addEventListener("click", function () { $("saved-json").select(); try { navigator.clipboard.writeText($("saved-json").value); } catch (e) { document.execCommand("copy"); } this.textContent = "Copied"; });
+  $("close").addEventListener("click", function () { $("saved").close(); $("copy").textContent = "Copy"; });
+
+  document.title = "Review: " + D.spec;
+  $("h-title").textContent = D.spec;
+  $("h-meta").textContent = D.rows.length + " rows · " + D.mode + (D.cost_usd ? " · $" + Number(D.cost_usd).toFixed(4) : "");
+  $("nostore").hidden = canStore;
+  renderList(); renderRow(); renderPrompts();
+})();
+</script>
+</body>
+</html>

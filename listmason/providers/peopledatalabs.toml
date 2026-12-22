@@ -1,0 +1,40 @@
+# People Data Labs: person and company enrichment. Tested live on 2026-12-20 on the free plan.
+
+name = "People Data Labs"
+kinds = ["data"]
+site = "https://www.peopledatalabs.com"
+docs = "https://docs.peopledatalabs.com"
+tested = "2026-12-20"
+notes = "On the free plan contact details are hidden: work_email and mobile come back as true (PDL has one) instead of the value. Paid plans return them."
+base_url = "https://api.peopledatalabs.com/v5"
+key_env = "PDL_API_KEY"
+headers = { "X-Api-Key" = "{{key}}" }
+# The free plan allows 100 calls a minute.
+rate_per_second = 1.5
+max_workers = 8
+default_workers = 4
+cost_per_hit = 0.0
+pricing = "credits"
+billing = "Credits: 1 per record found (the free plan has 100 a month); a miss (404) is free. Set cost_per_hit to what a credit costs you so the run's cap counts them."
+
+[actions.person]
+doc = "A person's profile from any of: a LinkedIn URL, an email, or a full name with a company. likelihood (1 to 10) says how sure the match is."
+job = "person"
+method = "GET"
+path = "/person/enrich"
+optional = ["linkedin_url", "email", "name", "company"]
+clean = { linkedin_url = "linkedin", email = "email" }
+params = { profile = "{{linkedin_url}}", email = "{{email}}", name = "{{name}}", company = "{{company}}" }
+value = "data.full_name"
+fields = { title = "data.job_title", role = "data.job_title_role", company = "data.job_company_name", company_website = "data.job_company_website", linkedin_url = "data.linkedin_url", country = "data.location_country", work_email = "data.work_email", mobile = "data.mobile_phone", likelihood = "likelihood" }
+
+[actions.company]
+doc = "A company's profile from its website: size, headcount, industry, founding year, LinkedIn page, funding."
+job = "company"
+method = "GET"
+path = "/company/enrich"
+inputs = ["domain"]
+clean = { domain = "domain" }
+params = { website = "{{domain}}" }
+value = "name"
+fields = { size = "size", employees = "employee_count", industry = "industry", founded = "founded", country = "location.country", linkedin_url = "linkedin_url", funding_stage = "latest_funding_stage", funding_raised = "total_funding_raised", likelihood = "likelihood" }

@@ -1,0 +1,144 @@
+# Loopster: its own contact and company data, free on every plan (Loopster Data).
+# Tested live on 2026-12-20 on the free plan.
+
+name = "Loopster"
+kinds = ["data"]
+site = "https://loopster.ai"
+docs = "https://docs.loopster.ai/api-reference/v1/endpoints/run-capability"
+tested = "2026-12-20"
+notes = "Each lookup is a capability run: it starts, then its row is read until done, a few seconds. Loopster also resells other providers' lookups from a dollar wallet; only its own free data is wired here."
+base_url = "https://app.loopster.ai/api/v1"
+key_env = "LOOPSTER_API_KEY"
+headers = { Authorization = "Bearer {{key}}" }
+rate_per_second = 5
+max_workers = 8
+default_workers = 4
+cost_per_hit = 0.0
+pricing = "free"
+billing = "Loopster Data lookups are free on every plan, within the plan's monthly actions."
+# A refused run (wallet, monthly actions, bad input) has success false and an error.
+error = "error"
+
+[actions.work_email]
+doc = "A work email from a LinkedIn profile URL. domain_matches says whether it is at the company the person works for now."
+job = "work_email"
+path = "/capabilities/loopster-data-find-work-email/runs"
+inputs = ["linkedin_url"]
+clean = { linkedin_url = "linkedin" }
+json = { inputs = [ { linkedin_url = "{{linkedin_url}}" } ] }
+unwrap = "items.0.output"
+found = "found"
+value = "email"
+fields = { company_domain = "current_company_domain", domain_matches = "domain_matches_current_company", updated = "last_updated" }
+
+[actions.work_email.poll]
+id = "runId"
+method = "GET"
+path = "/runs/{{id}}/items"
+status = "items.0.status"
+pending = ["running", "not_run"]
+every = 3
+max_wait = 180
+
+[actions.personal_email]
+doc = "A personal email from a LinkedIn profile URL."
+job = "personal_email"
+path = "/capabilities/loopster-data-find-personal-email/runs"
+inputs = ["linkedin_url"]
+clean = { linkedin_url = "linkedin" }
+json = { inputs = [ { linkedin_url = "{{linkedin_url}}" } ] }
+unwrap = "items.0.output"
+found = "found"
+value = "email"
+
+[actions.personal_email.poll]
+id = "runId"
+method = "GET"
+path = "/runs/{{id}}/items"
+status = "items.0.status"
+pending = ["running", "not_run"]
+every = 3
+max_wait = 180
+
+[actions.phone]
+doc = "A phone number from a LinkedIn profile URL."
+job = "phone"
+path = "/capabilities/loopster-data-find-phone-number/runs"
+inputs = ["linkedin_url"]
+clean = { linkedin_url = "linkedin" }
+json = { inputs = [ { linkedin_url = "{{linkedin_url}}" } ] }
+unwrap = "items.0.output"
+found = "found"
+value = "phone"
+
+[actions.phone.poll]
+id = "runId"
+method = "GET"
+path = "/runs/{{id}}/items"
+status = "items.0.status"
+pending = ["running", "not_run"]
+every = 3
+max_wait = 180
+
+[actions.person]
+doc = "A person's profile from their LinkedIn URL: name, headline, title, seniority, company and its headcount, location."
+job = "person"
+path = "/capabilities/loopster-data-enrich-person/runs"
+inputs = ["linkedin_url"]
+clean = { linkedin_url = "linkedin" }
+json = { inputs = [ { linkedin_url = "{{linkedin_url}}" } ] }
+unwrap = "items.0.output"
+found = "found"
+value = "full_name"
+fields = { first_name = "first_name", last_name = "last_name", headline = "headline", title = "title", seniority = "seniority", company = "company_name", company_domain = "company_website", company_linkedin_url = "company_linkedin_url", employees = "company_employee_count", country = "country", location = "location" }
+
+[actions.person.poll]
+id = "runId"
+method = "GET"
+path = "/runs/{{id}}/items"
+status = "items.0.status"
+pending = ["running", "not_run"]
+every = 3
+max_wait = 180
+
+[actions.company]
+doc = "A company's profile from its domain: industry, headcount, revenue range, LinkedIn page, founding year."
+job = "company"
+path = "/capabilities/loopster-data-enrich-company/runs"
+inputs = ["domain"]
+clean = { domain = "domain" }
+json = { inputs = [ { domain = "{{domain}}" } ] }
+unwrap = "items.0.output"
+found = "found"
+value = "name"
+fields = { industry = "industry", employees = "employee_count", employee_range = "employee_range", revenue = "revenue_range", linkedin_url = "linkedin_url", founded = "founded_year", location = "location", headline = "company_headline" }
+
+[actions.company.poll]
+id = "runId"
+method = "GET"
+path = "/runs/{{id}}/items"
+status = "items.0.status"
+pending = ["running", "not_run"]
+every = 3
+max_wait = 180
+
+[actions.email_to_linkedin]
+doc = "The LinkedIn URL behind an email address."
+job = "linkedin_url"
+path = "/capabilities/loopster-data-email-to-linkedin/runs"
+inputs = ["email"]
+clean = { email = "email" }
+json = { inputs = [ { email = "{{email}}" } ] }
+unwrap = "items.0.output"
+found = "found"
+value = "linkedin"
+fields = { first_name = "first_name", last_name = "last_name" }
+
+[actions.email_to_linkedin.poll]
+id = "runId"
+method = "GET"
+path = "/runs/{{id}}/items"
+status = "items.0.status"
+pending = ["running", "not_run"]
+every = 3
+max_wait = 180

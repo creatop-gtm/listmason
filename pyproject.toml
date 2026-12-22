@@ -1,0 +1,24 @@
+[project]
+name = "listmason"
+version = "0.1.0a1"
+description = "An open source framework for AI agents to build outbound campaigns: research, enrich, verify, and write every row of a list. Alpha."
+requires-python = ">=3.11"
+license = { text = "MIT" }
+readme = "README.md"
+dependencies = ["httpx>=0.27", "anthropic>=0.76", "trafilatura>=2.2"]
+
+[project.optional-dependencies]
+openai = ["openai>=2.0"]
+
+[project.scripts]
+listmason = "listmason.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["listmason*"]
+
+[tool.setuptools.package-data]
+listmason = ["providers/*.toml", "pricing.toml", "review_page.html", "app/dist/*", "app/dist/assets/*"]

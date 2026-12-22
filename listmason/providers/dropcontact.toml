@@ -1,0 +1,40 @@
+# Dropcontact: emails found by pattern and verified live, no stored database.
+# Tested live on 2026-12-20.
+
+name = "Dropcontact"
+kinds = ["data"]
+site = "https://www.dropcontact.com"
+docs = "https://developer.dropcontact.com"
+tested = "2026-12-20"
+base_url = "https://api.dropcontact.com/v1"
+key_env = "DROPCONTACT_API_KEY"
+headers = { "X-Access-Token" = "{{key}}" }
+# 60 requests a second is the documented limit; the read waits are what count.
+rate_per_second = 10
+max_workers = 16
+default_workers = 8
+cost_per_hit = 0.0
+pricing = "credits"
+billing = "Credits: 1 per contact with a nominative email found; a miss is refunded. Set cost_per_hit to what a credit costs you so the run's cap counts them."
+
+[actions.email]
+doc = "A work email from a name and the company's website or name (a LinkedIn URL helps). qualification: nominative@pro is a verified personal address; catch_all@pro could not be confirmed. Also returns the title and company headcount."
+job = "work_email"
+path = "/enrich/all"
+inputs = ["first_name", "last_name"]
+optional = ["website", "company", "linkedin_url"]
+clean = { website = "domain", linkedin_url = "linkedin" }
+json = { data = [ { first_name = "{{first_name}}", last_name = "{{last_name}}", website = "{{website}}", company = "{{company}}", linkedin = "{{linkedin_url}}" } ], siren = false, language = "en" }
+error = "reason"
+value = "data.0.email.0.email"
+fields = { qualification = "data.0.email.0.qualification", title = "data.0.job", linkedin_url = "data.0.linkedin", company = "data.0.company", employees = "data.0.nb_employees", country = "data.0.country" }
+
+[actions.email.poll]
+id = "request_id"
+method = "GET"
+path = "/enrich/all/{{id}}"
+# Not ready yet is a 200 with success false and this reason.
+status = "reason"
+pending = ["Request not ready"]
+every = 10
+max_wait = 600

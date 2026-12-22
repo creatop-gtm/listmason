@@ -1,0 +1,30 @@
+# MillionVerifier: email verification. Tested live on 2026-12-20.
+# Use it from a verify column: provider = "millionverifier".
+
+name = "MillionVerifier"
+kinds = ["verify"]
+site = "https://www.millionverifier.com"
+docs = "https://developer.millionverifier.com"
+tested = "2026-12-20"
+base_url = "https://api.millionverifier.com/api/v3"
+key_env = "MILLIONVERIFIER_API_KEY"
+max_workers = 10
+default_workers = 4
+cost_per_hit = 0.0
+pricing = "credits"
+billing = "Prepaid credits, 1 per check."
+# A failure (bad key, no credits) is a 200 with error filled in.
+error = "error"
+
+[actions.verify]
+doc = "Whether an address is safe to send to. reason is MillionVerifier's subresult."
+job = "verify_email"
+method = "GET"
+path = "/"
+inputs = ["email"]
+clean = { email = "email" }
+params = { api = "{{key}}", email = "{{email}}", timeout = "20" }
+value = "result"
+fields = { reason = "subresult", role = "role", free = "free", did_you_mean = "didyoumean" }
+# error means the check itself failed, so the address is still unknown.
+verdicts = { ok = "safe", catch_all = "risky", unknown = "unknown", error = "unknown", invalid = "invalid", disposable = "invalid" }

@@ -1,0 +1,104 @@
+{
+ "table": "plastics-makers",
+ "to": "apollo.acme",
+ "campaign": "67a1f0c2",
+ "variables": [
+  "copy_check"
+ ],
+ "map": {
+  "email": "work_email"
+ },
+ "where": {
+  "work_email_check": [
+   "safe"
+  ]
+ },
+ "skip_if_in_workspace": true,
+ "platform": "apollo",
+ "run": "20261221-181603-run",
+ "platform_name": "Apollo",
+ "tool": {
+  "name": "apollo",
+  "label": "Apollo",
+  "campaign": "sequence",
+  "contact": "contact",
+  "id_field": "email",
+  "account_keys": {
+   "key": "a master API key, as \"{{env.NAME}}\"",
+   "mailbox": "the sender: one of the key's connected mailboxes",
+   "name": "how the account is shown"
+  },
+  "campaign_hint": "the end of the sequence page's address in Apollo",
+  "variables_hint": "Columns sent as contact fields (each needs an Apollo contact field of the same name)",
+  "notes": "People already in Apollo are matched, not duplicated, and get these fields; anyone already in the sequence is skipped",
+  "tested": "2026-12-14",
+  "source": "shipped"
+ },
+ "profiles": {
+  "apollo.acme": "Apollo: Acme"
+ },
+ "columns": [
+  "company",
+  "domain",
+  "company_linkedin",
+  "employees",
+  "website",
+  "good_fit",
+  "contact",
+  "contact_title",
+  "work_email",
+  "work_email_found_by",
+  "work_email_check",
+  "research",
+  "opener",
+  "copy_check",
+  "copy_check_flags",
+  "copy_check_notes"
+ ],
+ "rows": 9,
+ "without_email": 0,
+ "blanked": 1,
+ "preview": [
+  {
+   "email": "ana@norvale.example",
+   "organization_name": "Norvale Plastics",
+   "website_url": "Injection moulding for medical housings, two plants",
+   "fields": {
+    "copy_check": "Saw the second clean room went live this autumn. Filling it usually means new buyers, not more from the old ones."
+   }
+  },
+  {
+   "email": "tom@rivertonmold.example",
+   "organization_name": "Riverton Mold Works",
+   "website_url": "Tooling and short-run moulding for prototypes",
+   "fields": {
+    "copy_check": "Your first two sales hires in Ohio will need a list to call in week one. We could have it ready before they start."
+   }
+  },
+  {
+   "email": "lena@hartwell.example",
+   "organization_name": "Hartwell Extrusions",
+   "website_url": "Custom profiles for window and door makers",
+   "fields": {
+    "copy_check": "A second line in Leeds is a lot of new capacity to sell. Is that already spoken for?"
+   }
+  }
+ ],
+ "target": {
+  "workspace": {
+   "id": "1",
+   "name": "Acme"
+  },
+  "campaign": {
+   "id": "67a1f0c2",
+   "name": "Plastics makers, January",
+   "status": 0,
+   "status_name": "paused"
+  },
+  "fields": {
+   "copy_check": "copy_check"
+  }
+ },
+ "problem": "",
+ "sent_before": []
+}

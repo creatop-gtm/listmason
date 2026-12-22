@@ -1,0 +1,99 @@
+# Moltsets: people data from LinkedIn URLs, names, and emails; work and personal
+# emails, US mobiles. Tested live on 2026-12-20 on the free plan.
+
+name = "Moltsets"
+kinds = ["data"]
+site = "https://moltsets.com"
+docs = "https://developer.moltsets.com"
+tested = "2026-12-20"
+base_url = "https://api.moltsets.com/api/v1/tools"
+key_env = "MOLTSETS_API_KEY"
+# A request without a User-Agent is refused with a 403; ListMason always sends one.
+headers = { Authorization = "Bearer {{key}}" }
+max_workers = 8
+default_workers = 4
+cost_per_hit = 0.0
+pricing = "plan"
+billing = "Free: 1,000 lifetime tokens, one per hit. Paid plans are monthly with no tokens, capped per 5 hours and per week. A miss is free. Mobiles use separate phone tokens."
+# Every answer is a 200 with status "ok" or "not_found".
+found = "status"
+found_is = "ok"
+
+[actions.best_email]
+doc = "The best email for a LinkedIn profile, work first, personal (US) when there is no work one. type says which."
+job = "any_email"
+path = "/linkedin_to_best_email"
+inputs = ["linkedin_url"]
+clean = { linkedin_url = "linkedin" }
+json = { linkedin_url = "{{linkedin_url}}" }
+value = "results.email"
+fields = { type = "results.type", risk_score = "results.risk_score", validated = "results.last_validated_at" }
+
+[actions.work_email]
+doc = "A verified work email for a LinkedIn profile. risk_score A is the safest."
+job = "work_email"
+path = "/linkedin_to_business_email"
+inputs = ["linkedin_url"]
+clean = { linkedin_url = "linkedin" }
+json = { linkedin_url = "{{linkedin_url}}" }
+value = "results.email"
+fields = { risk_score = "results.risk_score", validated = "results.last_validated_at" }
+
+[actions.email_by_name]
+doc = "A work email from a full name and the company's domain, with the LinkedIn URL it matched."
+job = "work_email"
+path = "/search_business_email_by_name"
+inputs = ["name", "domain"]
+clean = { domain = "domain" }
+json = { name = "{{name}}", company = "{{domain}}" }
+value = "results.email"
+fields = { linkedin_url = "results.linkedin_url", risk_score = "results.risk_score", validated = "results.last_validated_at" }
+
+[actions.profile_by_name]
+doc = "A person's LinkedIn URL and profile from a full name and the company's domain."
+job = "linkedin_url"
+path = "/search_business_profile_by_name"
+inputs = ["name", "domain"]
+clean = { domain = "domain" }
+json = { name = "{{name}}", company = "{{domain}}" }
+value = "results.linkedin_url"
+fields = { full_name = "results.full_name", title = "results.title", headline = "results.headline", seniority = "results.seniority", country = "results.country" }
+
+[actions.person]
+doc = "A person's profile from their LinkedIn URL: name, headline, location."
+job = "person"
+path = "/reverse_linkedin_lookup"
+inputs = ["linkedin_url"]
+clean = { linkedin_url = "linkedin" }
+json = { linkedin_url = "{{linkedin_url}}" }
+value = "results.full_name"
+fields = { first_name = "results.first_name", last_name = "results.last_name", headline = "results.headline", title = "results.title", city = "results.city", country = "results.country" }
+
+[actions.email_to_person]
+doc = "Who is behind an email: LinkedIn URL, name, title, and company, with the company's size."
+job = "linkedin_url"
+path = "/reverse_email_lookup"
+inputs = ["email"]
+clean = { email = "email" }
+json = { email = "{{email}}" }
+value = "results.linkedinurl"
+fields = { first_name = "results.first_name", last_name = "results.last_name", title = "results.title", seniority = "results.seniority", company = "results.current_company", company_website = "results.current_company_url", company_linkedin = "results.current_company_linkedinurl", employees = "results.company_employee_range", country = "results.country" }
+
+[actions.email_to_linkedin]
+doc = "The LinkedIn URL behind an email address."
+job = "linkedin_url"
+path = "/email_to_linkedin"
+inputs = ["email"]
+clean = { email = "email" }
+json = { email = "{{email}}" }
+value = "results.linkedin_url"
+
+[actions.mobile]
+doc = "A US mobile number from a LinkedIn profile. Uses phone tokens (50 free), not ordinary ones."
+job = "phone"
+path = "/linkedin_to_mobile_phone"
+inputs = ["linkedin_url"]
+clean = { linkedin_url = "linkedin" }
+json = { linkedin_url = "{{linkedin_url}}" }
+value = "results.mobile_phone"
+fields = { validated = "results.last_validated_at" }
