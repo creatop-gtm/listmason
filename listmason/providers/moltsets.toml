@@ -43,9 +43,9 @@ fields = { risk_score = "results.risk_score", validated = "results.last_validate
 doc = "A work email from a full name and the company's domain, with the LinkedIn URL it matched."
 job = "work_email"
 path = "/search_business_email_by_name"
-inputs = ["name", "domain"]
+inputs = ["full_name", "domain"]
 clean = { domain = "domain" }
-json = { name = "{{name}}", company = "{{domain}}" }
+json = { name = "{{full_name}}", company = "{{domain}}" }
 value = "results.email"
 fields = { linkedin_url = "results.linkedin_url", risk_score = "results.risk_score", validated = "results.last_validated_at" }
 
@@ -53,9 +53,9 @@ fields = { linkedin_url = "results.linkedin_url", risk_score = "results.risk_sco
 doc = "A person's LinkedIn URL and profile from a full name and the company's domain."
 job = "linkedin_url"
 path = "/search_business_profile_by_name"
-inputs = ["name", "domain"]
+inputs = ["full_name", "domain"]
 clean = { domain = "domain" }
-json = { name = "{{name}}", company = "{{domain}}" }
+json = { name = "{{full_name}}", company = "{{domain}}" }
 value = "results.linkedin_url"
 fields = { full_name = "results.full_name", title = "results.title", headline = "results.headline", seniority = "results.seniority", country = "results.country" }
 

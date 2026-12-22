@@ -301,6 +301,11 @@ def _run(cfg: dict, ctx: Context) -> Result:
     result.source = f"{label} ({result.source})" if result.source else label
     result.meta = {**(result.meta or {}), "elapsed_ms": int((time.monotonic() - started) * 1000)}
 
+    # Some providers answer a miss with an error status and a code of its own (Prospeo's 400
+    # NO_MATCH). Only a refused request counts, never one that failed on their side.
+    miss = act.get("miss_error", provider.get("miss_error"))
+    if miss and result.status == "error" and not result.retryable and miss in result.error:
+        return Result.empty(source=result.source, meta=result.meta)
     if result.status not in ("ok", "empty"):
         return result
     result.fields.pop(STATUS_FIELD, None)

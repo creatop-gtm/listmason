@@ -33,7 +33,7 @@ inputs         (required) table of the job's inputs to the list's columns, e.g.
                Each step takes what it needs; name, company, and website are filled from first_name, last_name, and domain when missing.
 steps          (required) the providers in order, each "provider.action", or a table { use = "blitz.work_email", off = true,
                key = "{{env.X}}", cost_per_hit = 0.01 }. `listmason providers` lists the actions and their jobs.
-verify         a verifier for email jobs ("debounce", "zerobounce", "millionverifier", "bouncer"): each address
+verify         a verifier for email jobs ("debounce", "zerobounce", "millionverifier", "bouncer", "neverbounce"): each address
                found is checked before the waterfall stops on it.
 accept         "safe" (default): only a safe address stops the waterfall; the best risky one is kept as a marked fallback.
                "safe_risky": a risky address stops it too.
@@ -79,10 +79,11 @@ def _input(inputs: dict, name: str) -> str:
 
     if get(name):
         return get(name)
-    if name == "name":
-        return " ".join(p for p in (get("first_name"), get("last_name")) if p)
-    if name in ("first_name", "last_name") and get("name"):
-        parts = get("name").split()
+    whole = get("full_name") or get("name")   # "name" in specs written before 2026-12-22
+    if name in ("full_name", "name"):
+        return whole or " ".join(p for p in (get("first_name"), get("last_name")) if p)
+    if name in ("first_name", "last_name") and whole:
+        parts = whole.split()
         return parts[0] if name == "first_name" else " ".join(parts[1:])
     if name in ("domain", "website"):
         return get("website") or get("domain")

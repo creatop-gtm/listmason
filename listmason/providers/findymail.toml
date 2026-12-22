@@ -1,0 +1,45 @@
+# Findymail: work email and US phone finder. Every action tested live on 2026-12-22, a miss included.
+
+name = "Findymail"
+kinds = ["data"]
+site = "https://www.findymail.com"
+docs = "https://app.findymail.com/docs"
+tested = "2026-12-22"
+notes = "Without credits a lookup fails with 402 Not enough credits."
+base_url = "https://app.findymail.com/api"
+key_env = "FINDYMAIL_API_KEY"
+headers = { Authorization = "Bearer {{key}}", Accept = "application/json" }
+# The email finder allows 50 requests at a time.
+max_workers = 32
+default_workers = 8
+cost_per_hit = 0.0
+pricing = "credits"
+billing = "Finder credits: 1 per email found, 10 per phone found; a miss is free. Set cost_per_hit to what a credit costs you so the run's cap counts them."
+
+[actions.email_by_name]
+doc = "A work email from a full name and the company's domain (best) or name."
+job = "work_email"
+path = "/search/name"
+inputs = ["full_name", "company"]
+json = { name = "{{full_name}}", domain = "{{company}}" }
+value = "contact.email"
+
+[actions.email]
+doc = "A work email from a LinkedIn profile URL."
+job = "work_email"
+path = "/search/business-profile"
+inputs = ["linkedin_url"]
+clean = { linkedin_url = "linkedin" }
+json = { linkedin_url = "{{linkedin_url}}" }
+value = "contact.email"
+fields = { name = "contact.name", domain = "contact.domain" }
+
+[actions.phone]
+doc = "A US phone number from a LinkedIn profile URL. Never returns EU residents."
+job = "phone"
+path = "/search/phone"
+inputs = ["linkedin_url"]
+clean = { linkedin_url = "linkedin" }
+json = { linkedin_url = "{{linkedin_url}}" }
+value = "phone"
+fields = { line_type = "line_type" }

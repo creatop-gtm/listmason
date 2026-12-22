@@ -42,7 +42,7 @@ const INPUT_HEADERS: Record<string, string[]> = {
   email: ["email", "work_email", "email address"],
   first_name: ["first_name", "first name", "firstname"],
   last_name: ["last_name", "last name", "lastname"],
-  name: ["name", "full_name", "full name"],
+  full_name: ["name", "full_name", "full name"],
   company: ["company", "company_name", "company name", "organization"],
   company_name: ["company_name", "company", "company name"],
   website: ["website", "domain", "company_website", "company website"],

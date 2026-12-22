@@ -32,17 +32,20 @@ import tomllib
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from listmason.columns.base import RESERVED_KEYS
+
 SHIPPED = Path(__file__).parent
 ENV_DIR = "LISTMASON_PROVIDERS"
 
 PROVIDER_KEYS = {
     "name", "kinds", "site", "docs", "tested", "base_url", "key_env", "headers", "rate_per_second",
     "max_workers", "default_workers", "cost_per_hit", "pricing", "billing", "found", "found_is", "error", "actions",
-    "notes",
+    "notes", "miss_error",
 }
 ACTION_KEYS = {
     "doc", "method", "path", "inputs", "optional", "clean", "json", "params", "found", "found_is",
     "value", "fields", "cost_per_hit", "tested", "notes", "error", "poll", "then", "verdicts", "unwrap", "job",
+    "miss_error",
 }
 POLL_KEYS = {"id", "path", "method", "json", "params", "status", "pending", "pending_error", "every", "max_wait",
              "rate_per_second", "starts", "starts_is", "pending_404"}
@@ -203,6 +206,8 @@ def problems(provider: dict) -> list[str]:
         v = provider.get(key)
         if v is not None and (isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= 32):
             out.append(f"{label}: {key} must be a whole number from 1 to 32")
+    if "miss_error" in provider and (not isinstance(provider["miss_error"], str) or not provider["miss_error"].strip()):
+        out.append(f"{label}: miss_error must be the text that marks a miss in an error answer")
     actions = provider.get("actions")
     if not isinstance(actions, dict) or not actions:
         out.append(f"{label}: needs at least one [actions.NAME] table")
@@ -231,6 +236,9 @@ def problems(provider: dict) -> list[str]:
         for n in declared:
             if not isinstance(n, str) or not _NAME.match(n) or n == "key":
                 out.append(f"{where}: input {n!r} must be lowercase letters, digits, and underscores, not 'key'")
+        for n in sorted(RESERVED_KEYS & {d for d in declared if isinstance(d, str)}):
+            hint = ": call a person's name full_name" if n == "name" else ""
+            out.append(f"{where}: input {n!r} is a setting every column has, so it would be sent instead{hint}")
         clean = act.get("clean", {})
         if not isinstance(clean, dict):
             out.append(f"{where}: clean must be a table of input to cleaner")
@@ -254,6 +262,8 @@ def problems(provider: dict) -> list[str]:
             out.append(f"{where}: field names are lowercase letters, digits, and underscores")
         if "value" not in act and not fields:
             out.append(f"{where}: needs a value, fields, or both")
+        if "miss_error" in act and (not isinstance(act["miss_error"], str) or not act["miss_error"].strip()):
+            out.append(f"{where}: miss_error must be the text that marks a miss in an error answer")
         if "job" in act and act["job"] not in JOBS:
             out.append(f"{where}: job must be one of {', '.join(JOBS)}")
         verdicts = act.get("verdicts")

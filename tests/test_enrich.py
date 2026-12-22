@@ -73,6 +73,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/v1/packed":
             inner = {"found": True, "email": "ann@acme.com", "co": {"size": 9}} if body.get("who") == "ann" else {"found": False, "email": None}
             return self._send(200, {"items": [{"status": "complete", "output": json.dumps(inner)}]})
+        if self.path == "/v1/refuses":
+            return self._send(400, {"error": True, "error_code": "NO_MATCH" if body.get("who") == "nobody" else "INSUFFICIENT_CREDITS"})
         if self.path == "/v1/echo":
             return self._send(200, {"found": True, "echo": body})
         self._send(404, {})
@@ -119,8 +121,8 @@ value = "results.who"
 [actions.async]
 doc = "Asynchronous: start, then read until done."
 path = "/v1/start"
-inputs = ["name"]
-json = {{ name = "{{{{name}}}}" }}
+inputs = ["full_name"]
+json = {{ name = "{{{{full_name}}}}" }}
 error = "validationErrors"
 found = "items.0.status"
 found_is = ["FOUND"]
@@ -151,8 +153,8 @@ json = {{ id = "{{{{id}}}}" }}
 [actions.number]
 doc = "Asynchronous, not ready is a 404, and sometimes there is nothing to wait for."
 path = "/v1/ask"
-inputs = ["name"]
-json = {{ name = "{{{{name}}}}" }}
+inputs = ["full_name"]
+json = {{ name = "{{{{full_name}}}}" }}
 value = "number"
 
 [actions.number.poll]
@@ -183,6 +185,14 @@ unwrap = "items.0.output"
 found = "found"
 value = "email"
 fields = {{ size = "co.size" }}
+
+[actions.refuses]
+doc = "Answers a miss with a 400."
+path = "/v1/refuses"
+inputs = ["who"]
+json = {{ who = "{{{{who}}}}" }}
+miss_error = "NO_MATCH"
+value = "email"
 
 [actions.echo]
 doc = "Echoes the body."
@@ -295,13 +305,13 @@ class EnrichTests(unittest.TestCase):
         self.assertNotIn(KEY, r.error)
 
     def test_poll_until_done(self):
-        r = self.run_cell(action="async", name="ann", cost_per_hit=0.02)
+        r = self.run_cell(action="async", full_name="ann", cost_per_hit=0.02)
         self.assertEqual((r.status, r.value, r.cost_usd), (OK, "ann@acme.com", 0.02))
         self.assertEqual([c["path"] for c in SEEN], ["/v1/start", "/v1/read", "/v1/read", "/v1/read"])
         self.assertEqual(r.fields, {})
 
     def test_poll_miss_is_empty_and_free(self):
-        r = self.run_cell(action="async", name="bob", cost_per_hit=0.02)
+        r = self.run_cell(action="async", full_name="bob", cost_per_hit=0.02)
         self.assertEqual((r.status, r.cost_usd), (EMPTY, 0.0))
 
     def test_two_calls_find_then_read_and_only_the_read_is_charged(self):
@@ -315,12 +325,12 @@ class EnrichTests(unittest.TestCase):
         self.assertEqual((r.status, r.cost_usd), (EMPTY, 0.0))
 
     def test_a_404_while_waiting_and_nothing_to_wait_for(self):
-        r = self.run_cell(action="number", name="ann", cost_per_hit=0.1)
+        r = self.run_cell(action="number", full_name="ann", cost_per_hit=0.1)
         self.assertEqual((r.status, r.value, r.cost_usd), (OK, "+15550100", 0.1))
         self.assertEqual(len(SEEN), 4)
-        self.assertEqual(self.run_cell(action="number", name="bob", cost_per_hit=0.1).status, EMPTY)
+        self.assertEqual(self.run_cell(action="number", full_name="bob", cost_per_hit=0.1).status, EMPTY)
         SEEN.clear()
-        r = self.run_cell(action="number", name="cy", cost_per_hit=0.1)
+        r = self.run_cell(action="number", full_name="cy", cost_per_hit=0.1)
         self.assertEqual((r.status, r.cost_usd, len(SEEN)), (EMPTY, 0.0, 1))
 
     def test_apollo_is_there_for_every_job_it_can_do(self):
@@ -353,6 +363,21 @@ class EnrichTests(unittest.TestCase):
         self.assertEqual((r.status, r.value, r.fields, r.cost_usd), (OK, "ann@acme.com", {"size": "9"}, 0.01))
         miss = self.run_cell(action="packed", who="bob", cost_per_hit=0.01)
         self.assertEqual((miss.status, miss.cost_usd), (EMPTY, 0.0))
+
+    def test_a_miss_sent_as_an_error_is_empty_and_other_errors_stay_errors(self):
+        miss = self.run_cell(action="refuses", who="nobody", cost_per_hit=0.01)
+        self.assertEqual((miss.status, miss.cost_usd), (EMPTY, 0.0))
+        refused = self.run_cell(action="refuses", who="ann")
+        self.assertEqual(refused.status, ERROR)
+        self.assertIn("INSUFFICIENT_CREDITS", refused.error)
+
+    def test_the_columns_own_name_is_never_sent_as_a_persons_name(self):
+        r = self.run_cell(name="email", type="enrich", action="async", full_name="ann")
+        self.assertEqual((r.value, SEEN[0]["body"]), ("ann@acme.com", {"name": "ann"}))
+        self.assertEqual(self.run_cell(name="email", action="async").status, SKIPPED)
+        bad = json.loads(json.dumps(P.load("test")))
+        bad["actions"]["async"].update(inputs=["name"], json={"name": "{{name}}"})
+        self.assertTrue(any("full_name" in p for p in P.problems(bad)))
 
     def test_validate(self):
         ok = {"provider": "test", "action": "domain", "domain": "{{website}}"}

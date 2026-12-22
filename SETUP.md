@@ -15,6 +15,7 @@ For a person installing ListMason, and for the agent helping them (Claude Code, 
 | A DeBounce key (optional) | | Only for the `verify` column, which checks email addresses |
 | An Apollo master API key (optional) | | For sending finished rows to an Apollo sequence |
 | An Instantly key (optional) | | For sending finished rows to an Instantly campaign |
+| A lemlist key (optional) | | For sending finished rows to a lemlist campaign |
 | Node 20 or later (optional) | `node -v` | Only to change how the app looks. The built app is in the repository |
 
 ## Steps
@@ -81,7 +82,7 @@ Then, with your own list:
 4. Read the sample. Approve, reject, or edit rows; your decisions hold in every later run.
 5. Say go. A full run needs it, in your words.
 
-## Sending to Apollo or Instantly (optional)
+## Sending to Apollo, Instantly, or lemlist (optional)
 
 Name each account once in a file called `_send.toml` in your tables folder:
 
@@ -95,9 +96,14 @@ key = "{{env.APOLLO_ACME_KEY}}"
 name = "Acme"
 workspace = "the workspace id"
 key = "{{env.INSTANTLY_ACME_KEY}}"
+
+[lemlist.acme]
+name = "Acme"
+team = "the team's id, tea_..."
+key = "{{env.LEMLIST_ACME_KEY}}"
 ```
 
-The keys go in `.env` under the names you chose; Apollo needs a master API key. Before anything is sent, ListMason reads back the account each key reaches and refuses if it is not the one named: in Apollo the sender mailbox has to be one of the account's mailboxes, and in Instantly the workspace has to match. So a contact never lands in the wrong account.
+The keys go in `.env` under the names you chose; Apollo needs a master API key. Before anything is sent, ListMason reads back the account each key reaches and refuses if it is not the one named: in Apollo the sender mailbox has to be one of the account's mailboxes, in Instantly the workspace has to match, and in lemlist the team (write any id, plan a send, and the refusal names the team your key reaches). So a contact never lands in the wrong account.
 
 For Apollo, each column you send needs a long-text contact field with the same name in Apollo, which your sequence's copy then uses as a merge tag. ListMason only adds people to the sequence; turning it on stays your click in Apollo. `listmason send` without `--words` only shows what would be sent.
 
@@ -144,7 +150,7 @@ Then open ListMason again. It notices the new code and restarts itself, unless a
 Read `AGENTS.md`: the loop (check, sample, show the owner, run), the owner's go, and sending. Three rules carry the most weight:
 
 - **A full run needs the owner's go**, in their words, recorded with `listmason go`.
-- **Rows go to Apollo or Instantly only on the owner's words.** `listmason send` without `--words` only plans.
+- **Rows go to Apollo, Instantly, or lemlist only on the owner's words.** `listmason send` without `--words` only plans.
 - **One account per client.** A key that reaches the wrong account is refused before anything is sent.
 
 Something in these steps fails or is unclear: open an issue on the repository. Never put keys, email addresses, or rows from a real list in an issue.

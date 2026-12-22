@@ -1,0 +1,51 @@
+# Prospeo: verified work email, person, and company. Tested live on 2026-12-22 on the free plan.
+
+name = "Prospeo"
+kinds = ["data"]
+site = "https://prospeo.io"
+docs = "https://prospeo.io/api-docs"
+tested = "2026-12-22"
+notes = "The free plan hides many people and answers no match for them (11 of 25 at one company), and that empty cell is cached: after upgrading, refresh the column. Matches on a LinkedIn URL, or a name with the company's website (a company name alone can match the wrong company)."
+base_url = "https://api.prospeo.io"
+key_env = "PROSPEO_API_KEY"
+headers = { "X-KEY" = "{{key}}" }
+# Read live from the free plan's headers: 1 call a second, 20 a minute, 50 a day. Starter and
+# Growth allow 5 a second and 300 a minute: raise this to 5 in your own copy of the file.
+rate_per_second = 1
+max_workers = 10
+default_workers = 2
+cost_per_hit = 0.0
+pricing = "credits"
+billing = "Credits: 1 per person or company found; a miss is free, and so is the same record again within 90 days. Set cost_per_hit to what a credit costs you so the run's cap counts them."
+# A miss is a 400 with this code, the same status as a bad key or no credits.
+miss_error = "NO_MATCH"
+
+[actions.email]
+doc = "A verified work email from a LinkedIn URL, or a name with the company's website. An unverified address is a miss, and free."
+job = "work_email"
+path = "/enrich-person"
+optional = ["linkedin_url", "first_name", "last_name", "full_name", "domain", "company"]
+clean = { linkedin_url = "linkedin", domain = "domain" }
+json = { only_verified_email = true, data = { linkedin_url = "{{linkedin_url}}", first_name = "{{first_name}}", last_name = "{{last_name}}", full_name = "{{full_name}}", company_website = "{{domain}}", company_name = "{{company}}" } }
+value = "person.email.email"
+fields = { email_status = "person.email.status", mx = "person.email.email_mx_provider", full_name = "person.full_name", title = "person.current_job_title", linkedin_url = "person.linkedin_url", company = "company.name", company_domain = "company.domain" }
+
+[actions.person]
+doc = "Who somebody is, from a LinkedIn URL or a work email: title, seniority, location, company."
+job = "person"
+path = "/enrich-person"
+optional = ["linkedin_url", "email"]
+clean = { linkedin_url = "linkedin", email = "email" }
+json = { data = { linkedin_url = "{{linkedin_url}}", email = "{{email}}" } }
+value = "person.full_name"
+fields = { title = "person.current_job_title", headline = "person.headline", linkedin_url = "person.linkedin_url", city = "person.location.city", country = "person.location.country", company = "company.name", company_domain = "company.domain", industry = "company.industry", employees = "company.employee_count" }
+
+[actions.company]
+doc = "A company's profile from its website or LinkedIn page: industry, headcount, location, funding, founded."
+job = "company"
+path = "/enrich-company"
+optional = ["domain", "company_linkedin_url", "company"]
+clean = { domain = "domain", company_linkedin_url = "linkedin" }
+json = { data = { company_website = "{{domain}}", company_linkedin_url = "{{company_linkedin_url}}", company_name = "{{company}}" } }
+value = "company.name"
+fields = { industry = "company.industry", employees = "company.employee_count", employee_range = "company.employee_range", country = "company.location.country", city = "company.location.city", linkedin_url = "company.linkedin_url", founded = "company.founded", revenue = "company.revenue_range_printed", funding = "company.funding.total_funding_printed", description = "company.description_ai" }

@@ -733,7 +733,7 @@ export function App() {
         {isRun && !onLive && data && <span className="cost">{data.summary.cost_usd || data.summary.projected_full_cost_usd ? <><b>{money(data.summary.cost_usd, data.summary.cost_usd < 1 ? 3 : 2)}</b> this run, about {money(((data.summary.projected_full_cost_usd || 0) / Math.max(1, data.summary.rows_in_list)) * 1000, 2)} per 1,000 rows</> : "This run was free"}</span>}
         {where.table && <>
           <Button size="sm" icon={DownloadSimpleIcon} disabled={!isRun || isRunning} onClick={() => setDialog("download")} title="This run's results as a CSV, with your edits">Download</Button>
-          <Button size="sm" icon={PaperPlaneTiltIcon} disabled={!isRun || isRunning || data?.summary.mode !== "run"} onClick={() => setDialog("send")} title={data?.summary.mode === "run" ? "Send this run's rows to Apollo, Instantly, or your own tool" : "Only a full run can be sent"}>Send</Button>
+          <Button size="sm" icon={PaperPlaneTiltIcon} disabled={!isRun || isRunning || data?.summary.mode !== "run"} onClick={() => setDialog("send")} title={data?.summary.mode === "run" ? "Send this run's rows to Apollo, Instantly, lemlist, or your own tool" : "Only a full run can be sent"}>Send</Button>
           <span className="split">
             <Button size="sm" variant="primary" icon={<PlayIcon weight="fill" />} disabled={!spec?.columns.length || isRunning} onClick={() => setDialog("full")}>Run all rows</Button>
             <DropdownMenu>

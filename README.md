@@ -77,9 +77,9 @@ You can do all of it in the app too, without an agent.
 
 | | |
 |---|---|
-| **Sending** | Apollo, Instantly, and a CSV for any other tool. Next: Smartlead, lemlist, and HeyReach |
-| **Data providers** | Apollo, Blitz, Dropcontact, FullEnrich, Hunter, Icypeas, Loopster, Moltsets, and People Data Labs |
-| **Email checks** | Bouncer, DeBounce, MillionVerifier, and ZeroBounce |
+| **Sending** | Apollo, Instantly, lemlist, and a CSV for any other tool. Next: Smartlead and HeyReach |
+| **Data providers** | Apollo, Blitz, ColdIQ, Dropcontact, Findymail, FullEnrich, Hunter, Icypeas, Loopster, Moltsets, People Data Labs, and Prospeo |
+| **Email checks** | Bouncer, DeBounce, MillionVerifier, NeverBounce, and ZeroBounce |
 | **Models** | Anthropic, OpenAI, and any service that copies OpenAI's API |
 | **Your own** | A provider or a sending tool is one small file, which your agent can write |
 

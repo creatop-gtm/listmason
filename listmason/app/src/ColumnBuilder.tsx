@@ -69,7 +69,7 @@ function priceText(info: ProviderInfo): string {
 const fromWhat = (inputs: string[]) => {
   if (!inputs.length) return "From any of its inputs";
   const words: Record<string, string> = { linkedin_url: "LinkedIn URL", email: "email", first_name: "first name", last_name: "last name",
-    name: "name", domain: "domain", company: "company", website: "website", company_linkedin_url: "company LinkedIn", titles: "titles",
+    full_name: "name", domain: "domain", company: "company", website: "website", company_linkedin_url: "company LinkedIn", titles: "titles",
     company_name: "company name" };
   return "From " + inputs.map((i) => words[i] || label(i)).join(", ").replace(/, ([^,]*)$/, " and $1");
 };
@@ -82,20 +82,20 @@ const INPUT_HEADERS: Record<string, string[]> = {
   email: ["email", "work_email", "email address"],
   first_name: ["first_name", "first name", "firstname"],
   last_name: ["last_name", "last name", "lastname"],
-  name: ["name", "full_name", "full name"],
+  full_name: ["name", "full_name", "full name"],
   company: ["company", "company_name", "company name", "organization"],
   company_name: ["company_name", "company", "company name"],
   website: ["website", "domain", "company_website"],
   job_title: ["title", "job_title", "job title"],
 };
-const INPUT_ORDER = ["linkedin_url", "email", "first_name", "last_name", "name", "domain", "company", "company_name",
+const INPUT_ORDER = ["linkedin_url", "email", "first_name", "last_name", "full_name", "domain", "company", "company_name",
   "company_linkedin_url", "website", "job_title", "titles", "fallback_titles", "exclude_titles", "location"];
 const INPUT_LABEL: Record<string, string> = { linkedin_url: "LinkedIn URL", company_linkedin_url: "Company LinkedIn URL",
   domain: "Company website or domain", company: "Company name", first_name: "First name", last_name: "Last name",
-  name: "Full name", email: "Email", titles: "Job titles, in order", fallback_titles: "If none, these titles",
+  full_name: "Full name", email: "Email", titles: "Job titles, in order", fallback_titles: "If none, these titles",
   exclude_titles: "Leave out these titles", job_title: "Job title", company_name: "Company name", website: "Website" };
 // In a waterfall these are filled from the others when the list has no column for them.
-const DERIVED = new Set(["name", "website", "company_name"]);
+const DERIVED = new Set(["full_name", "website", "company_name"]);
 
 function guessColumn(input: string, columns: string[]): string {
   const wanted = INPUT_HEADERS[input] || [input];

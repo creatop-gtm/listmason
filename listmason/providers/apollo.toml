@@ -21,9 +21,9 @@ billing = "Credits from the Apollo plan: 1 per person or company found, and 8 mo
 doc = "A person's email and profile from any of: LinkedIn URL, email, or first and last name with the company's domain. email_status: verified is the one to send to."
 job = "work_email"
 path = "/people/match"
-optional = ["linkedin_url", "email", "first_name", "last_name", "name", "domain", "company"]
+optional = ["linkedin_url", "email", "first_name", "last_name", "full_name", "domain", "company"]
 clean = { linkedin_url = "linkedin", email = "email", domain = "domain" }
-json = { linkedin_url = "{{linkedin_url}}", email = "{{email}}", first_name = "{{first_name}}", last_name = "{{last_name}}", name = "{{name}}", domain = "{{domain}}", organization_name = "{{company}}", reveal_personal_emails = false }
+json = { linkedin_url = "{{linkedin_url}}", email = "{{email}}", first_name = "{{first_name}}", last_name = "{{last_name}}", name = "{{full_name}}", domain = "{{domain}}", organization_name = "{{company}}", reveal_personal_emails = false }
 # A miss comes back as the names sent, with nothing else.
 found = "person.linkedin_url"
 value = "person.email"
@@ -33,9 +33,9 @@ fields = { email_status = "person.email_status", full_name = "person.name", titl
 doc = "A person's profile from any of: LinkedIn URL, email, or first and last name with the company's domain. The same lookup as person, with the name as its answer."
 job = "person"
 path = "/people/match"
-optional = ["linkedin_url", "email", "first_name", "last_name", "name", "domain", "company"]
+optional = ["linkedin_url", "email", "first_name", "last_name", "full_name", "domain", "company"]
 clean = { linkedin_url = "linkedin", email = "email", domain = "domain" }
-json = { linkedin_url = "{{linkedin_url}}", email = "{{email}}", first_name = "{{first_name}}", last_name = "{{last_name}}", name = "{{name}}", domain = "{{domain}}", organization_name = "{{company}}", reveal_personal_emails = false }
+json = { linkedin_url = "{{linkedin_url}}", email = "{{email}}", first_name = "{{first_name}}", last_name = "{{last_name}}", name = "{{full_name}}", domain = "{{domain}}", organization_name = "{{company}}", reveal_personal_emails = false }
 found = "person.linkedin_url"
 value = "person.name"
 fields = { first_name = "person.first_name", last_name = "person.last_name", title = "person.title", headline = "person.headline", seniority = "person.seniority", linkedin_url = "person.linkedin_url", email = "person.email", email_status = "person.email_status", city = "person.city", country = "person.country", company = "person.organization.name", company_domain = "person.organization.primary_domain", employees = "person.organization.estimated_num_employees" }
@@ -44,9 +44,9 @@ fields = { first_name = "person.first_name", last_name = "person.last_name", tit
 doc = "A person's LinkedIn URL from their email, or their name with the company's domain or name."
 job = "linkedin_url"
 path = "/people/match"
-optional = ["email", "first_name", "last_name", "name", "domain", "company"]
+optional = ["email", "first_name", "last_name", "full_name", "domain", "company"]
 clean = { email = "email", domain = "domain" }
-json = { email = "{{email}}", first_name = "{{first_name}}", last_name = "{{last_name}}", name = "{{name}}", domain = "{{domain}}", organization_name = "{{company}}", reveal_personal_emails = false }
+json = { email = "{{email}}", first_name = "{{first_name}}", last_name = "{{last_name}}", name = "{{full_name}}", domain = "{{domain}}", organization_name = "{{company}}", reveal_personal_emails = false }
 found = "person.linkedin_url"
 value = "person.linkedin_url"
 fields = { full_name = "person.name", title = "person.title", company = "person.organization.name", email = "person.email" }
@@ -73,9 +73,9 @@ doc = "A phone number from a LinkedIn URL, an email, or a name with the company.
 job = "phone"
 tested = "2026-12-21"
 path = "/people/match"
-optional = ["linkedin_url", "email", "first_name", "last_name", "name", "domain", "company"]
+optional = ["linkedin_url", "email", "first_name", "last_name", "full_name", "domain", "company"]
 clean = { linkedin_url = "linkedin", email = "email", domain = "domain" }
-json = { linkedin_url = "{{linkedin_url}}", email = "{{email}}", first_name = "{{first_name}}", last_name = "{{last_name}}", name = "{{name}}", domain = "{{domain}}", organization_name = "{{company}}", reveal_personal_emails = false, reveal_phone_number = true, poll_only = true }
+json = { linkedin_url = "{{linkedin_url}}", email = "{{email}}", first_name = "{{first_name}}", last_name = "{{last_name}}", name = "{{full_name}}", domain = "{{domain}}", organization_name = "{{company}}", reveal_personal_emails = false, reveal_phone_number = true, poll_only = true }
 found = "webhook_result.people.0.phone_numbers.0.sanitized_number"
 value = "webhook_result.people.0.phone_numbers.0.sanitized_number"
 fields = { type = "webhook_result.people.0.phone_numbers.0.type_cd", status = "webhook_result.people.0.phone_numbers.0.status_cd" }

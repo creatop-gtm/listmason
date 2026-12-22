@@ -1,0 +1,71 @@
+# ColdIQ: people and company lookups from ColdIQ's own data. Every action tested live on
+# 2026-12-22, a miss included.
+#
+# One ColdIQ key also resells some 57 other providers. Left alone, a lookup that misses in
+# ColdIQ's data goes on to those at up to 35 credits a find, so every action here sends
+# coldiq_data_only: a waterfall in ListMason decides who is asked next, not ColdIQ.
+
+name = "ColdIQ"
+kinds = ["data"]
+site = "https://coldiq.com/marketplace"
+docs = "https://coldiq.com/marketplace/docs"
+tested = "2026-12-22"
+notes = "ColdIQ's own data only; the paid providers it resells are switched off. Its emails come back unverified: put a verify after them. Allows 120 calls a minute and 3,000 an hour."
+base_url = "https://api.coldiq.com/v1"
+key_env = "COLDIQ_API_KEY"
+headers = { Authorization = "Bearer {{key}}" }
+rate_per_second = 2
+max_workers = 8
+default_workers = 4
+cost_per_hit = 0.0
+pricing = "credits"
+billing = "Credits: 0.31 per email, 1.54 per phone, 0.15 per person, 0.03 per company; a miss is free. Unlimited plans cover some of them. Set cost_per_hit to what those credits cost you so the run's cap counts them."
+
+[actions.work_email]
+doc = "A work email from a LinkedIn URL, or a name with the company's domain or name. Unverified: check it before sending."
+job = "work_email"
+path = "/email/find"
+optional = ["linkedin_url", "first_name", "last_name", "full_name", "domain", "company"]
+clean = { linkedin_url = "linkedin", domain = "domain" }
+json = { coldiq_data_only = true, input = { linkedin_url = "{{linkedin_url}}", first_name = "{{first_name}}", last_name = "{{last_name}}", full_name = "{{full_name}}", domain = "{{domain}}", company_name = "{{company}}" } }
+value = "data.email"
+fields = { confidence = "data.confidence", match_basis = "data.match_basis", domain_match = "data.domain_match", title = "data.title", linkedin_url = "data.linkedin_url" }
+
+[actions.personal_email]
+doc = "A personal email (Gmail and the like) from a LinkedIn URL."
+job = "personal_email"
+path = "/email/personal/find"
+inputs = ["linkedin_url"]
+clean = { linkedin_url = "linkedin" }
+json = { coldiq_data_only = true, input = { linkedin_url = "{{linkedin_url}}" } }
+value = "data.personal_email"
+
+[actions.phone]
+doc = "A phone number from a LinkedIn URL, a work email, or a name with the company's domain."
+job = "phone"
+path = "/phone/find"
+optional = ["linkedin_url", "email", "first_name", "last_name", "full_name", "domain", "company"]
+clean = { linkedin_url = "linkedin", email = "email", domain = "domain" }
+json = { coldiq_data_only = true, input = { linkedin_url = "{{linkedin_url}}", email = "{{email}}", first_name = "{{first_name}}", last_name = "{{last_name}}", full_name = "{{full_name}}", domain = "{{domain}}", company_name = "{{company}}" } }
+value = "data.phone"
+fields = { type = "data.phones.0.type", country = "data.phones.0.country", match_basis = "data.match_basis" }
+
+[actions.person]
+doc = "Who somebody is, from a LinkedIn URL or an email: title, seniority, location, company."
+job = "person"
+path = "/person/enrich"
+optional = ["linkedin_url", "email"]
+clean = { linkedin_url = "linkedin", email = "email" }
+json = { coldiq_data_only = true, input = { linkedin_url = "{{linkedin_url}}", email = "{{email}}" } }
+value = "data.full_name"
+fields = { title = "data.title", seniority = "data.seniority", headline = "data.headline", linkedin_url = "data.linkedin_url", city = "data.city", country = "data.country", company = "data.company.name", company_domain = "data.company.domain" }
+
+[actions.company]
+doc = "A company's profile from its domain or LinkedIn page: industry, headcount, country, description."
+job = "company"
+path = "/company/enrich"
+optional = ["domain", "company_linkedin_url", "company"]
+clean = { domain = "domain", company_linkedin_url = "linkedin" }
+json = { coldiq_data_only = true, input = { domain = "{{domain}}", linkedin_url = "{{company_linkedin_url}}", name = "{{company}}" } }
+value = "data.company.name"
+fields = { industry = "data.company.industry", employees = "data.company.employees", size = "data.company.size", country = "data.company.country", website = "data.company.website", linkedin_url = "data.company.linkedin_url", description = "data.company.description" }

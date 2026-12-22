@@ -80,8 +80,8 @@ found = "found"
 doc = "Work email from a name and domain."
 job = "work_email"
 path = "/two/email"
-inputs = ["name", "domain"]
-json = { name = "{{name}}", domain = "{{domain}}" }
+inputs = ["full_name", "domain"]
+json = { name = "{{full_name}}", domain = "{{domain}}" }
 value = "email"
 cost_per_hit = 0.01
 

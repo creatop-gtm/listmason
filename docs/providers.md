@@ -27,6 +27,7 @@ billing = "..."                        # one sentence on how the provider charge
 found = "found"                        # optional: a dotted path that says whether the call found anything
 found_is = "ok"                        # optional: the value (or list of values) that means found
 error = "validationErrors"             # optional: a path that, when filled, makes the cell an error
+miss_error = "NO_MATCH"                # optional: text in a 4xx answer that means nothing was found
 
 [actions.work_email]
 doc = "A verified work email from a LinkedIn profile URL."   # one line, shown to agents
@@ -41,7 +42,7 @@ value = "email"                        # dotted path to the cell's value
 fields = { mx = "mx.0.host" }          # optional: extra outputs, written as <column>_<field>
 ```
 
-An action may set `found`, `found_is`, `error`, and `cost_per_hit` of its own, which replace the provider's.
+An action may set `found`, `found_is`, `error`, `miss_error`, and `cost_per_hit` of its own, which replace the provider's.
 
 **Templates** in a provider file are the provider's own: `{{key}}` is the API key and `{{linkedin_url}}` is the action's input of that name. A string that is only `{{titles:list}}` becomes a JSON list, split on commas, semicolons, and new lines; `{{count:int}}` becomes a number. Empty strings and lists are left out of the request, so an optional input the row does not have is never sent blank.
 
@@ -51,7 +52,7 @@ An action may set `found`, `found_is`, `error`, and `cost_per_hit` of its own, w
 
 ## A miss
 
-A 404 is a miss. Many providers answer a miss with a 200 instead, and `found` is how the file says so: Blitz answers `"found": false`, so `found = "found"`; Moltsets answers `"status": "not_found"`, so `found = "status"` and `found_is = "ok"`. A miss is an empty cell, costs nothing, and is cached like any answer. An answer whose value and fields are all empty is a miss too.
+A 404 is a miss. Many providers answer a miss with a 200 instead, and `found` is how the file says so: Blitz answers `"found": false`, so `found = "found"`; Moltsets answers `"status": "not_found"`, so `found = "status"` and `found_is = "ok"`. A provider that answers a miss with an error status of its own says so with `miss_error`: Prospeo answers `400` and `NO_MATCH`, the same status as a bad key, so only that code is read as a miss. A miss is an empty cell, costs nothing, and is cached like any answer. An answer whose value and fields are all empty is a miss too.
 
 ## Asynchronous providers
 
@@ -113,7 +114,7 @@ A spec uses it with `type = "verify"` and `provider = "zerobounce"`. The fields 
 ## Writing one from the docs
 
 1. Read the provider's API reference: authentication, the endpoints you want, what a hit and a miss look like, and the rate limit.
-2. Write the file with one action per endpoint. Name actions for what they return (`work_email`, `company`, `person`), and reuse the input names other providers use (`linkedin_url`, `domain`, `email`, `first_name`, `last_name`, `name`, `company`), so a spec can swap one provider for another.
+2. Write the file with one action per endpoint. Name actions for what they return (`work_email`, `company`, `person`), and reuse the input names other providers use (`linkedin_url`, `domain`, `email`, `first_name`, `last_name`, `full_name`, `company`), so a spec can swap one provider for another. An input is never called `name`: that is every column's own name.
 3. `python3.11 -m listmason providers NAME` checks the file.
 4. With a key, test every action on a few real rows through a sample, including one row that should miss. Then set `tested` to that day. Without a key, leave `tested` out: the file is listed as "from the docs, not tested".
 5. Add the provider to the table in the readme.

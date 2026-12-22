@@ -438,7 +438,7 @@ export function SendDialog({ table, run, onClose }: { table: string; run: string
     <Dialog title="Send to a campaign" onClose={onClose}>
       {!plan ? <p className="hint">{error || "Reading the run"}</p> : !Object.keys(plan.profiles).length ? <>
         <p>No sending account is set up yet.</p>
-        <p className="hint">Accounts are named once, in a file called <code>_send.toml</code> in your tables folder, so rows never land in the wrong one. Ask your agent to set yours up for Apollo, Instantly, or your own tool: <code>SETUP.md</code> has the steps.</p>
+        <p className="hint">Accounts are named once, in a file called <code>_send.toml</code> in your tables folder, so rows never land in the wrong one. Ask your agent to set yours up for Apollo, Instantly, lemlist, or your own tool: <code>SETUP.md</code> has the steps.</p>
       </> : <>
         <Lbl>Send to</Lbl>
         <Pick label="Account" value={plan.to} placeholder="Choose an account" onChange={(to) => change({ to, campaign: undefined, variables: undefined })}

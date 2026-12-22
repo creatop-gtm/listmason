@@ -22,9 +22,9 @@ doc = "A person's profile from any of: a LinkedIn URL, an email, or a full name 
 job = "person"
 method = "GET"
 path = "/person/enrich"
-optional = ["linkedin_url", "email", "name", "company"]
+optional = ["linkedin_url", "email", "full_name", "company"]
 clean = { linkedin_url = "linkedin", email = "email" }
-params = { profile = "{{linkedin_url}}", email = "{{email}}", name = "{{name}}", company = "{{company}}" }
+params = { profile = "{{linkedin_url}}", email = "{{email}}", name = "{{full_name}}", company = "{{company}}" }
 value = "data.full_name"
 fields = { title = "data.job_title", role = "data.job_title_role", company = "data.job_company_name", company_website = "data.job_company_website", linkedin_url = "data.linkedin_url", country = "data.location_country", work_email = "data.work_email", mobile = "data.mobile_phone", likelihood = "likelihood" }
 

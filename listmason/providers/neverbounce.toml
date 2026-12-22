@@ -1,0 +1,30 @@
+# NeverBounce: email verification. Tested live on 2026-12-22 (valid, unknown, and disposable seen;
+# catch-all and invalid are from the docs).
+# Use it from a verify column: provider = "neverbounce".
+
+name = "NeverBounce"
+kinds = ["verify"]
+site = "https://neverbounce.com"
+docs = "https://developers.neverbounce.com/reference/single-check"
+tested = "2026-12-22"
+base_url = "https://api.neverbounce.com/v4"
+key_env = "NEVERBOUNCE_API_KEY"
+max_workers = 10
+default_workers = 4
+cost_per_hit = 0.0
+pricing = "credits"
+billing = "Prepaid credits, 1 per check, bought pay as you go."
+# Every answer is a 200; a failure (bad key, no credits) carries a message.
+error = "message"
+
+[actions.verify]
+doc = "Whether an address is safe to send to. reason lists NeverBounce's flags."
+job = "verify_email"
+method = "GET"
+path = "/single/check"
+inputs = ["email"]
+clean = { email = "email" }
+params = { key = "{{key}}", email = "{{email}}" }
+value = "result"
+fields = { reason = "flags", did_you_mean = "suggested_correction" }
+verdicts = { valid = "safe", catchall = "risky", invalid = "invalid", disposable = "invalid", unknown = "unknown" }
