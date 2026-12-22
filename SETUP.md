@@ -59,7 +59,21 @@ Double-click ListMason to open it. No terminal window stays open. Run the script
 
 ## Your first table
 
-Try the example first, as the readme shows. Then, with your own list:
+Try the example first, a short list of 12 companies. `check` is free and runs nothing, `sample` runs five rows and costs well under a cent, and `open` shows the result in your browser:
+
+```bash
+python3.11 -m listmason check examples/company-research.toml --csv examples/companies.csv
+```
+
+```bash
+python3.11 -m listmason sample examples/company-research.toml --csv examples/companies.csv
+```
+
+```bash
+python3.11 -m listmason open examples
+```
+
+Then, with your own list:
 
 1. In the app, "New table" takes a CSV and a name. From the command line: `python3.11 -m listmason table new "My list" --csv my-list.csv --root ../listmason-runs`.
 2. Add columns, in the app ("Add column") or by asking your agent: "read AGENTS.md, then add a column that reads each company's website and says what they sell".

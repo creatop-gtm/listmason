@@ -384,7 +384,7 @@ The cache lives in `~/.listmason/cache.sqlite`, or under `LISTMASON_HOME` when t
 
 ## Adding a provider
 
-A provider is one TOML file, no code. **A person's own providers go in `~/.listmason/providers/`**, where an update never overwrites them; a file there with a shipped name replaces the shipped one. `listmason providers --new NAME` starts one there (`--kind verify` for a verifier). `docs/providers.md` has the format and the steps: read the provider's API reference, write one action per endpoint with a `job` and the input names other providers use, check it with `listmason providers NAME`, test each action live on a few rows (one that should miss), and set `tested`. Without a key, leave `tested` out. The key goes in `~/.listmason/.env`; in the app, "no key · add" on the provider's card writes it there. A provider meant for everyone goes in `listmason/providers/` instead, with a line in the readme's table.
+A provider is one TOML file, no code. **A person's own providers go in `~/.listmason/providers/`**, where an update never overwrites them; a file there with a shipped name replaces the shipped one. `listmason providers --new NAME` starts one there (`--kind verify` for a verifier). `docs/providers.md` has the format and the steps: read the provider's API reference, write one action per endpoint with a `job` and the input names other providers use, check it with `listmason providers NAME`, test each action live on a few rows (one that should miss), and set `tested`. Without a key, leave `tested` out. The key goes in `~/.listmason/.env`; in the app, "no key · add" on the provider's card writes it there. A provider meant for everyone goes in `listmason/providers/` instead, with a line in the table in `docs/tools.md`.
 
 ## Adding a sending tool
 

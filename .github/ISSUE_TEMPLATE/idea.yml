@@ -1,0 +1,10 @@
+name: An idea
+description: Something you would like ListMason to do, or a tool it should work with.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like, and what would you use it for?
+    validations:
+      required: true

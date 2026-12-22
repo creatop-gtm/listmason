@@ -16,6 +16,6 @@ Never put keys, email addresses, or rows from a real list in an issue. Issues ar
 4. If you change the app, run `npm run build` in `listmason/app` and commit the result.
 5. Open the pull request and link the issue.
 
-**A data provider, verifier, or sending tool** ships once it has been run live against the real service, never from its documentation alone. Say in the pull request what you ran and what came back, with the personal details taken out. Until then you can use it from your own folder: see "Add your own" in the [readme](README.md#add-your-own).
+**A data provider, verifier, or sending tool** ships once it has been run live against the real service, never from its documentation alone. Say in the pull request what you ran and what came back, with the personal details taken out. Until then you can use it from your own folder: see "Add your own" in the [tools guide](docs/tools.md#add-your-own).
 
 Contributions are under the [MIT license](LICENSE), like the rest of ListMason.

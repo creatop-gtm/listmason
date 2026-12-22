@@ -1,0 +1,34 @@
+name: Something broke
+description: Tell us what went wrong. Your agent can fill this in for you.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public. Please leave out keys, email addresses, and rows from a real list.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you got. Paste the error if there is one.
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Your computer
+      options: [Mac, Windows, Linux]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: At the bottom right of the app, or run `python3.11 -m listmason --version`
+      placeholder: 0.1.0 alpha 1
+    validations:
+      required: true
+  - type: input
+    id: agent
+    attributes:
+      label: Your agent, if you used one
+      placeholder: Claude Code, Codex, or another

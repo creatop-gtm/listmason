@@ -11,33 +11,33 @@
 
 <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-1D8474?labelColor=2B2F33"></a>
 <a href="https://github.com/creatop-gtm/listmason/releases"><img alt="Status: alpha" src="https://img.shields.io/badge/status-alpha-B7791F?labelColor=2B2F33"></a>
-<a href="#start-with-your-agent"><img alt="Works with Claude Code and Codex" src="https://img.shields.io/badge/works_with-Claude_Code_and_Codex-0C4B46?labelColor=2B2F33"></a>
+<a href="#install-it"><img alt="Works with Claude Code and Codex" src="https://img.shields.io/badge/works_with-Claude_Code_and_Codex-0C4B46?labelColor=2B2F33"></a>
 <a href="#open-it"><img alt="Runs on Mac, Windows, and Linux" src="https://img.shields.io/badge/runs_on-Mac%2C_Windows%2C_and_Linux-0C4B46?labelColor=2B2F33"></a>
 <a href="https://github.com/creatop-gtm/listmason/actions/workflows/tests.yml"><img alt="Tests" src="https://github.com/creatop-gtm/listmason/actions/workflows/tests.yml/badge.svg?branch=main"></a>
 
-**[Try the demo](https://demo.listmason.dev)** · [Install](#start-with-your-agent) · [Open](#open-it) · [Update](#keep-it-up-to-date) · [How it works](#how-it-works) · [Providers](#data-providers) · [Costs](#what-it-costs) · [Website](https://listmason.dev)
+**[Try the demo](https://demo.listmason.dev)** · [Install](#install-it) · [Open](#open-it) · [Update](#keep-it-up-to-date) · [How it works](#how-it-works) · [Works with](#what-it-works-with) · [Website](https://listmason.dev)
 
 Follow along: [LinkedIn](https://www.linkedin.com/in/jimmyresetar/) · [X](https://x.com/jimmyresetar)
 
 </div>
 
-ListMason is an open source framework for AI agents. It gives an agent such as Claude Code or Codex everything it needs to build an outbound campaign: a table to work in, functions to run on each row, connections to your data and sending tools, and rules that keep it careful with your money and your contacts. Give it a list, and it researches every company, finds and verifies the emails, cleans the names, and writes the copy, on your own machine and your own API keys.
+![The ListMason app: a list of software companies with fit, verified work email, research, and an opening line for each](docs/release/overview.webp)
 
-It is built for agents first. The app is the visual side of the same table, there so you can see and review what your agent did: every prompt, every answer, where it came from, and what it cost. You can also do the work there yourself.
+ListMason gives an AI agent such as Claude Code or Codex everything it needs to build an outbound campaign. Give it a list, and it researches every company, finds and verifies the emails, cleans the names, and writes the copy, on your own computer and your own API keys. You review its work in the app: every prompt, every answer, where it came from, and what it cost.
 
 Free and MIT licensed. Built by [Creatop](https://creatop.net/), a B2B outbound agency, as an internal tool and open-sourced to the community.
 
-![The ListMason app with a made-up list: which companies fit, their verified work emails and who found them, the opening lines, and one row open for review](docs/listmason-table.png)
+> **This is an alpha, released for testing.** Start with small lists, and tell us what breaks by [opening an issue](https://github.com/creatop-gtm/listmason/issues). Commands and file formats may change between versions.
 
-> **This is an alpha, released for testing.** Use it, build on it, and tell us what breaks by [opening an issue](https://github.com/creatop-gtm/listmason/issues). So far it has run on our own lists. Commands and file formats may change between versions, so start with small lists.
+## Install it
 
-## Start with your agent
-
-Paste this into Claude Code, Codex, or any agent that can run commands. It installs everything and starts your first table:
+Paste this into Claude Code, Codex, or any agent that can run commands:
 
 ```text
 Install ListMason from https://github.com/creatop-gtm/listmason. Clone it, follow SETUP.md, and tell me which API keys I need to add. Read AGENTS.md before you run anything, then help me build my first table.
 ```
+
+You need Python 3.11 and a key from Anthropic, OpenAI, or a service that copies OpenAI's API. To install it by hand, follow [SETUP.md](SETUP.md).
 
 ## Open it
 
@@ -62,157 +62,51 @@ Your tables, keys, and own providers are never touched. What changed is on the [
 
 ## How it works
 
-Each list is a table, and each column is one step of the work. If you have used Clay, the idea will be familiar. The columns live in one small text file, called a spec, which an agent can write and you can read.
+Each list is a table, and each column is one step of the work. If you have used Clay, the idea will be familiar.
 
-1. **Bring a list.** Any CSV works. Your agent can also pull one from the data tool you use and save it as a CSV.
-2. **The agent writes the columns.** For example: verify the address, read the website, research the company, write the email, check the email.
-3. **It runs a sample.** You see real rows and the projected cost of the full list.
-4. **You review it.** Approve, reject, or edit rows in the app, or tell the agent what to change.
-5. **It runs the full list**, under a cost cap.
+1. **Bring a list.** Any CSV works, or your agent pulls one from the data tool you use.
+2. **Your agent adds the columns.** For example: read the website, find the person, verify the email, write the opening line. [Everything a column can do](docs/columns.md).
+3. **It runs a sample.** You see real rows, and what the full list will cost.
+4. **You review it.** Approve with A, reject with R, rewrite any line, or tell your agent what to change.
+5. **It runs the full list,** under a cost cap. You can watch the cells fill in, and stop it at any point.
 6. **The rows go to your sending tool** when you say so.
 
-## Reviewing the agent's work
+You can do all of it in the app too, without an agent.
 
-The app reads the same files the agent works on, so nothing has to be exported for you to check it.
+## What it works with
 
-- **Watch it work.** When your agent runs a table, the cells fill in as you look, with the cost so far beside the cap. **Stop** ends the run and keeps every finished cell. If you are in the middle of a review, the new run waits until you are ready for it.
-- **Open any cell** to read its full text, what made it, what it cost, which providers were tried, and why it failed if it did.
-- **Open any column** to read the exact prompt and settings behind it.
-- **Go straight to the problems.** One button shows only the rows that failed or were blanked by a check. You can also search, and filter by any result.
-- **Approve or reject rows** with the A and R keys, one after another or as a block, or rewrite the text yourself. Your edits and rejections hold in later runs of the same table.
-- **Run cells again** when an answer is not good enough.
-
-You can also build a table entirely in the app: upload a list, add and edit columns, run samples and full runs, and send.
-
-## What a column can do
-
-Every column runs one function on each row.
-
-| Function | What it does | Output |
-|---|---|---|
-| `fetch` | Reads a web page | The page's main text, or its titles and headings |
-| `ai` | Sends your prompt to a model | One answer, or several named fields, each in its own column |
-| `enrich` | Runs one lookup with a data provider | What you looked up, such as a work email, a phone, or a LinkedIn page, plus the provider's extra fields |
-| `waterfall` | Asks several providers in order until one finds the answer. It can verify each email before it stops | The answer, which provider found it, and what each one said |
-| `http` | Calls any API | The values you pick from the response |
-| `verify` | Checks an email address | Safe, risky, invalid, or unknown, with the reason |
-| `normalize` | Cleans a company name with fixed rules, no model | The name as a person would write it: "Norvale Plastics, Inc." becomes "Norvale Plastics" |
-| `name_email` | Compares a person's name with their email address, no model | Match, partial, generic, or no match, with the reason |
-| `check` | Tests text another column wrote against your rules, no model | The text if it passes, or a blank or flagged cell with the reason |
-| `written` | Holds text an agent or a person wrote outside a run | That text, and who wrote it |
-
-Columns run in order, and a later column can read an earlier one.
-
-## Use your own tools
-
-ListMason is not tied to any one vendor. Use the accounts you already have, and add the ones that are missing. Every sending tool, data provider, and verifier listed by name has been run live against the real service.
-
-### Sending tools
-
-| Tool | What happens |
+| | |
 |---|---|
-| [Apollo](https://www.apollo.io) | Contacts are created or matched, your columns are written to contact fields, and everyone is added to the sequence you choose. ListMason never turns a sequence on |
-| [Instantly](https://instantly.ai) | Leads are added to a campaign, with your columns as custom variables |
-| Any other tool | Download the reviewed rows as a CSV and import them |
-| Your own connection | One small Python plug-in, which your agent can write |
+| **Sending** | Apollo, Instantly, and a CSV for any other tool. Next: Smartlead, lemlist, and HeyReach |
+| **Data providers** | Apollo, Blitz, Dropcontact, FullEnrich, Hunter, Icypeas, Loopster, Moltsets, and People Data Labs |
+| **Email checks** | Bouncer, DeBounce, MillionVerifier, and ZeroBounce |
+| **Models** | Anthropic, OpenAI, and any service that copies OpenAI's API |
+| **Your own** | A provider or a sending tool is one small file, which your agent can write |
 
-Next: Smartlead, lemlist, and HeyReach. Each one is added once we have tested it on a live account.
+Every sending tool, data provider, and email check named here has been run live against the real service. [What each one finds, and how to add yours](docs/tools.md).
 
-### Data providers
+## What keeps your agent in check
 
-| Provider | What it finds |
-|---|---|
-| [Apollo](https://www.apollo.io) | Work email, phone, the best contact for your titles, person and company profiles, LinkedIn pages of people and companies. Needs a master API key |
-| [Blitz](https://www.blitz-api.ai) | LinkedIn page from a domain, company and person profiles, best contact for your titles, work email, US phone, person from an email |
-| [Dropcontact](https://www.dropcontact.com) | Work email from name and company, with title and headcount |
-| [FullEnrich](https://fullenrich.com) | Work email. About a minute per lookup |
-| [Hunter](https://hunter.io) | Email from name and domain, company profile, person from an email |
-| [Icypeas](https://www.icypeas.com) | Email from name and company, company LinkedIn page, LinkedIn profile from a name |
-| [Loopster](https://loopster.ai) | Work and personal email, phone, person and company profiles, LinkedIn from an email |
-| [Moltsets](https://moltsets.com) | Work email from LinkedIn or a name, person profile, person or LinkedIn from an email, US mobile |
-| [People Data Labs](https://www.peopledatalabs.com) | Person and company profiles. The free plan hides emails and phones |
+- **A sample comes first.** The full list refuses to run until that exact table has been sampled.
+- **Every run has a cost cap,** and it stops if it gets there.
+- **Your go is needed twice:** before the full list runs, and before anything is sent.
+- **Only safe rows are sent.** Rejected rows, blanked lines, and addresses that did not pass the email check stay out.
+- **Nothing is paid for twice.** Finished cells are remembered.
+- **Text it reads is never an order.** Your agent is told to treat lists and web pages as data, and to report anything in them that tries to give it instructions.
 
-### Email verifiers
+These stop accidents, not a determined agent. [AGENTS.md](AGENTS.md) tells it not to work around them, so make sure yours reads it.
 
-[Bouncer](https://www.usebouncer.com), [DeBounce](https://debounce.io), [MillionVerifier](https://www.millionverifier.com), and [ZeroBounce](https://www.zerobounce.net).
+## Cost and privacy
 
-### Models
+ListMason is free. You pay your own providers directly, and every cell shows what it cost.
 
-You choose the model for each column, so a cheap one can research and a stronger one can write.
+Your lists, results, and keys stay in your own folders, and there is no ListMason server. Data leaves your computer only through the calls you set up: pages it reads, prompts to your model, lookups to your data providers, addresses to your email checker, and contacts to your sending tool. If you switch on the update notice, the app also asks GitHub once a day for the newest version, and sends nothing about you or your tables.
 
-| Provider | Models |
-|---|---|
-| Anthropic | Claude Haiku, Sonnet, Opus, and Fable |
-| OpenAI | GPT Luna, Terra, Sol, and Astra, plus the GPT-5, GPT-4.1, and GPT-4o models |
-| Any service that copies OpenAI's API | Gemini, Llama, Mistral, DeepSeek, Qwen, and others, through a service such as OpenRouter or on your own machine |
+## More
 
-The exact versions and their prices are in [`listmason/pricing.toml`](listmason/pricing.toml). A model that is not there needs its price added first, there or in the spec, so the cost cap can count it. We have tested with Claude Haiku, Claude Sonnet, and GPT-4.1 mini, so run a small sample first with any other.
-
-### Add your own
-
-Your files live in your own folder, where updates never overwrite them.
-
-- **A data provider or verifier** is one text file written from its API docs. `python3.11 -m listmason providers --new NAME` starts one in `~/.listmason/providers/`, and [docs/providers.md](docs/providers.md) explains the format.
-- **A sending tool** is one Python file. `python3.11 -m listmason senders --new NAME` starts one in `~/.listmason/senders/`. The plug-in only says how to talk to the tool; the rules on sending below stay in ListMason.
-
-## What keeps an agent in check
-
-- **Mistakes are caught before they cost anything.** A column that refers to a header the list does not have fails before the first call.
-- **A sample comes first.** A full run refuses to start until that exact spec has been sampled on that exact list.
-- **Every run has a cost cap.** A run refuses to start if the sample projects a cost above it, and stops if it reaches it.
-- **Full runs wait for you.** A new table does not run in full until your go on its sample is recorded.
-- **Sends wait for you.** Without your words, `send` only shows what would happen. It also checks that the key reaches the account you named, leaves out rejected rows, rows whose text a check blanked, and any address its email check did not call safe, and logs every send.
-- **Text it reads is never an order.** Your agent is told to treat lists, web pages, and answers as data, and to report anything in them that tries to give it instructions.
-- **Nothing is paid for twice.** Finished cells are remembered. Change one prompt, and only that column and the ones that read it run again.
-
-These stop accidents, not a determined agent: a command can be given any words, and the sample step has an override. [AGENTS.md](AGENTS.md) forbids both without your say, so make sure your agent reads it.
-
-## What it costs
-
-ListMason is free. You pay your own providers directly: the model, any data providers, and email verification. The sample projects the cost of the full run before it starts, and each cell shows what it cost. For providers that sell credits, set what a credit costs you, so the cap can count it.
-
-## Quick start
-
-To install it by hand, you need Python 3.11 and an Anthropic API key for the example. [SETUP.md](SETUP.md) has the full steps.
-
-```bash
-git clone https://github.com/creatop-gtm/listmason.git
-```
-
-```bash
-cd listmason && python3.11 -m pip install httpx anthropic trafilatura openai
-```
-
-Copy `.env.example` to `.env` and add your key. Then try the example, a short list of 12 companies:
-
-```bash
-python3.11 -m listmason check examples/company-research.toml --csv examples/companies.csv
-```
-
-```bash
-python3.11 -m listmason sample examples/company-research.toml --csv examples/companies.csv
-```
-
-```bash
-python3.11 -m listmason open examples
-```
-
-`check` is free and runs nothing. `sample` runs five rows and costs well under a cent. `open` shows the result as a table in your browser.
-
-Built on macOS. The app runs in your browser and the command line is plain Python, so both are meant for Windows and Linux too, where they are newer: open an issue when something breaks. The app icon is made on a Mac and on Windows; on Linux, start it with `python3.11 -m listmason app`. On Windows, type `py -3.11` for `python3.11`.
-
-## Your data stays with you
-
-Lists, runs, and keys stay in your own folders, and the app listens on `127.0.0.1` only. Data leaves your machine only through the calls you set up: pages it reads, prompts to your model provider, lookups to your data providers, addresses to your verifier, and contacts to your sending tool. If you switch on the update notice, the app also asks GitHub once a day for the newest version, and sends nothing about you or your tables. Keys go in a `.env` file and never enter the cache, the logs, or a run folder.
-
-## Where things are
-
-- [AGENTS.md](AGENTS.md): how an agent operates ListMason, and how to write a spec.
-- [SETUP.md](SETUP.md): installing it, making your first table, and connecting a sending tool.
-- [docs/providers.md](docs/providers.md): adding a data provider or verifier.
-- `examples/`: a working spec and list.
-- `scripts/install-app.sh` and `scripts/install-app-windows.py`: put ListMason in your Applications folder on a Mac, or on the Desktop and in the Start menu on Windows.
-- `tests/`: run with `python3.11 -m unittest discover -s tests`. They spend nothing and need no keys.
+- [SETUP.md](SETUP.md): install it by hand, make your first table, and connect a sending tool.
+- [AGENTS.md](AGENTS.md): how an agent runs ListMason, and how to write a table's columns.
+- [CONTRIBUTING.md](CONTRIBUTING.md): report a problem, or send a change.
 
 ## License
 
