@@ -239,12 +239,13 @@ export function MoveDialog({ table, current, folders, onClose, onMoved }: {
 
 /** Which columns the money goes to: a bar each, as long as its share. */
 function Split({ plan, columns }: { plan: FullPlan; columns: SpecData["columns"] }) {
-  const total = plan.split.reduce((sum, c) => sum + c.usd, 0);
+  const split = plan.split || [];  // missing while an older ListMason still answers, right after an update
+  const total = split.reduce((sum, c) => sum + c.usd, 0);
   if (!total) return null;
-  const rest = columns.length - plan.split.length;
+  const rest = columns.length - split.length;
   return (
     <div className="split-cost" aria-label="Expected cost by column">
-      {plan.split.map((c) => {
+      {split.map((c) => {
         const at = columns.find((x) => x.name === c.name);
         const by = String(at?.config.model || at?.config.provider || "");
         return <div key={c.name} className="splitrow">

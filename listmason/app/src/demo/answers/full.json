@@ -16,5 +16,23 @@
  "verdict": null,
  "ready": true,
  "reason": "",
- "job": null
+ "job": null,
+ "split": [
+  {
+   "name": "work_email",
+   "usd": 0.0144
+  },
+  {
+   "name": "opener",
+   "usd": 0.0134
+  },
+  {
+   "name": "research",
+   "usd": 0.0106
+  },
+  {
+   "name": "good_fit",
+   "usd": 0.0051
+  }
+ ]
 }

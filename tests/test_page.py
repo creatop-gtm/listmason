@@ -67,6 +67,13 @@ class Page(unittest.TestCase):
     def cell(self, i):
         return self.page.get_by_role("gridcell", name=f"Maker {i}", exact=True)
 
+    def test_run_all_rows_opens_while_an_older_server_still_answers(self):
+        # Right after an update the page can be new while the server behind it is not, and sends no split.
+        real = app_server.full_plan
+        with mock.patch.object(app_server, "full_plan", lambda *a: {k: v for k, v in real(*a).items() if k != "split"}):
+            self.page.get_by_text("Run all rows").first.click()
+            self.page.get_by_text("Expected cost").wait_for()
+
     def test_the_details_slide_in_without_moving_the_page(self):
         self.cell(0).click()
         self.page.locator(".panel").wait_for()
