@@ -112,4 +112,4 @@ Your lists, results, and keys stay in your own folders, and there is no ListMaso
 
 [MIT](LICENSE). ListMason is an independent open source project, not made or endorsed by any of the companies whose tools it works with. Their names and logos belong to them, and appear in the app only to show which service did what.
 
-The app is built with [Kumo](https://github.com/cloudflare/kumo), [Phosphor Icons](https://phosphoricons.com), and [react-data-grid](https://github.com/adazzle/react-data-grid), all MIT licensed, and the [Inter](https://rsms.me/inter/) typeface, under the SIL Open Font License.
+The app is built with [Kumo](https://github.com/cloudflare/kumo), [Phosphor Icons](https://phosphoricons.com), and [react-data-grid](https://github.com/adazzle/react-data-grid), and a number counter from [affectUI](https://github.com/flohoeller/affectui), all MIT licensed, and the [Inter](https://rsms.me/inter/) typeface, under the SIL Open Font License.

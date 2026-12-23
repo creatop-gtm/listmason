@@ -14,12 +14,14 @@ import { AddPicker, JobEditor, ProviderGuide, VerifyEditor, builderFor } from ".
 import { DownloadDialog, folderLabel, FullRunDialog, MoveDialog, NewFolderDialog, NewTableDialog, SendDialog, Start, UpdatesDialog, versionWords, WelcomeDialog } from "./Dialogs";
 import { Grid, type GridApi } from "./Grid";
 import { ADD, checkSource, columnName, fieldKey, hasTrouble, keyOf, label, matches, money, NUM, PAID, passes, RESULT_WORDS, REVIEW, runLabel, stepOf, toReview, type CellRange, type FilterState, type Trouble } from "./lib";
+import { NumberTicker } from "./NumberTicker";
 import { CellPanel, ColumnPanel } from "./Panels";
 import { Ask, Button, cx, DropdownMenu, IconButton, kindOfColumn, kindOfStep, MenuItems, PointMenu, say, toasts, type MenuItem, type MenuState, type Question } from "./ui";
 
 // What this computer calls its file manager. The server runs on the same computer as the page.
 const FILES_APP = /Mac/.test(navigator.platform) ? "Finder" : /Win/.test(navigator.platform) ? "File Explorer" : "the file manager";
 
+const USD_LIVE: Intl.NumberFormatOptions = { style: "currency", currency: "USD", currencyDisplay: "narrowSymbol", minimumFractionDigits: 3, maximumFractionDigits: 3 };
 const copy = (text: string) => navigator.clipboard.writeText(text);
 
 // The selected cell and its fill handle, as in the app's icon.
@@ -776,10 +778,10 @@ export function App() {
       {isRunning && <div className="live" role="status">
         <span className="dot" /><b>{job.by === "agent" ? "An agent is running this table" : job.mode === "run" ? "Running all rows" : "Running a sample"}</b>
         {live?.total_cells ? <>
-          {live.column && <span className="dim opt">Now on {label(live.column)}</span>}
+          {live.column && <span className="dim opt">Column {live.columns.findIndex((c) => c.name === live.column) + 1} of {live.columns.length}: {label(live.column)}{live.total_rows ? `, ${(live.column_done?.[live.column] ?? 0).toLocaleString()} of ${live.total_rows.toLocaleString()} rows` : ""}</span>}
           <span className="gauge"><i style={{ width: `${(live.cells_done / Math.max(1, live.total_cells)) * 100}%` }} /></span>
-          <span className="dim">{live.cells_done.toLocaleString()} of {live.total_cells.toLocaleString()} cells</span>
-          <span className="dim opt">{money(live.cost, 3)}{live.max_usd ? ` of ${money(live.max_usd, 2)} cap` : ""}</span>
+          <span className="dim roll"><NumberTicker value={live.cells_done} duration={600} /> of {live.total_cells.toLocaleString()} cells</span>
+          <span className="dim opt roll"><NumberTicker value={live.cost} format={USD_LIVE} locale="en-US" duration={600} />{live.max_usd ? ` of ${money(live.max_usd, 2)} cap` : ""}</span>
           {onLive && (live.total_rows || 0) > live.rows.length && <span className="dim opt">Showing the first {live.rows.length.toLocaleString()} rows</span>}
         </> : <span className="dim">Starting</span>}
         <span className="sp" />
@@ -857,7 +859,7 @@ export function App() {
         setWorkspace(await getWorkspace());
         location.hash = `table=${encodeURIComponent(name)}&run=`;
       }} />}
-      {dialog === "full" && spec && <FullRunDialog table={spec.table} onClose={() => setDialog(null)} onSample={runSample}
+      {dialog === "full" && spec && <FullRunDialog table={spec.table} columns={spec.columns} onClose={() => setDialog(null)} onSample={runSample}
         onStarted={(started) => { setDialog(null); setJob(started); }} />}
       {dialog === "download" && data && <DownloadDialog data={data} onClose={() => setDialog(null)} />}
       {dialog === "send" && data && <SendDialog table={data.table} run={data.run} onClose={() => setDialog(null)} />}

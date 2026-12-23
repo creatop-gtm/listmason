@@ -68,6 +68,7 @@ class AppServer(ReviewFlow):
         # A full run sends its first rows, and counts every cell.
         first = app_server.live_state(live, row_limit=2)
         self.assertEqual((len(first["rows"]), first["total_rows"], first["cells_done"]), (2, 4, 8))
+        self.assertEqual(first["column_done"], {"line": 4, "echo": 4})  # every row, not only those sent
 
     def test_a_new_list_keeps_its_letters_and_its_columns(self):
         for name, text, kept in (("commas", "company,note\r\nŁódź,\"a; b\"\r\n", "company,note\r\nŁódź,\"a; b\"\r\n"),
@@ -332,6 +333,24 @@ class AppServer(ReviewFlow):
         plan = app_server.full_plan(self.dir, "job")
         self.assertFalse(plan["ready"])
         self.assertIn("Run a sample first", plan["reason"])
+
+    def test_the_plan_says_which_columns_the_money_goes_to(self):
+        path = self.sample() / "summary.json"
+        summary = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(sum(c["projected_full_cost_usd"] for c in summary["columns"]), summary["projected_full_cost_usd"])
+        self.assertEqual(app_server.full_plan(self.dir, "job")["split"], [
+            {"name": c["name"], "usd": c["projected_full_cost_usd"]}
+            for c in sorted(summary["columns"], key=lambda c: -c["projected_full_cost_usd"]) if c["projected_full_cost_usd"]])
+        summary["columns"][0]["projected_full_cost_usd"], summary["columns"][1]["projected_full_cost_usd"] = 0.5, 2.0
+        path.write_text(json.dumps(summary), encoding="utf-8")
+        self.assertEqual(app_server.full_plan(self.dir, "job")["split"],
+                         [{"name": "echo", "usd": 2.0}, {"name": "line", "usd": 0.5}])
+        # A sample made by an older version has no split, and still clears the full run.
+        for c in summary["columns"]:
+            del c["projected_full_cost_usd"]
+        path.write_text(json.dumps(summary), encoding="utf-8")
+        plan = app_server.full_plan(self.dir, "job")
+        self.assertEqual((plan["split"], plan["ready"]), ([], True))
 
     def test_the_go_is_recorded_only_when_given_and_then_the_run_starts(self):
         run_dir = self.sample()

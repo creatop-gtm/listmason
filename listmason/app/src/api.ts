@@ -281,6 +281,8 @@ export interface LiveState {
   /** The run's cost cap, and the column it is on. */
   max_usd?: number | null;
   column?: string;
+  /** How many rows each column has finished, over the whole run. */
+  column_done?: Record<string, number>;
   run?: string;
 }
 
@@ -371,6 +373,8 @@ export interface FullPlan {
   review_required: boolean;
   sample: { run: string; rows: number; cost_usd: number; started: string; approved: number; rejected: number } | null;
   projected_usd: number | null;
+  /** What each paid column would cost for the whole list, the dearest first. */
+  split: { name: string; usd: number }[];
   verdict: string | null;
   ready: boolean;
   reason: string;

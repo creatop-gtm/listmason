@@ -832,7 +832,7 @@ def full_plan(folder: Path, table: str) -> dict:
     and a projected cost under the cap."""
     spec_path, list_path = _table(folder, table)
     plan = {"table": table, "list": list_path.name, "rows": None, "max_usd": None, "review_required": False,
-            "sample": None, "projected_usd": None, "verdict": None, "ready": False, "reason": "",
+            "sample": None, "projected_usd": None, "split": [], "verdict": None, "ready": False, "reason": "",
             "job": job_status(table)}
     if not spec_edit.columns(spec_path):
         plan["reason"] = "This table has no columns yet. Add one and run a sample first."
@@ -857,12 +857,17 @@ def full_plan(folder: Path, table: str) -> dict:
     record = {}
     if (run_dir / review.RECORD).is_file():
         record = json.loads((run_dir / review.RECORD).read_text(encoding="utf-8"))
-    projected = float(sample.get("projected_full_cost_usd") or 0) * rows / max(1, int(sample.get("rows_in_list") or rows))
+    scale = rows / max(1, int(sample.get("rows_in_list") or rows))
+    projected = float(sample.get("projected_full_cost_usd") or 0) * scale
+    # Which columns the money goes to, the dearest first. A sample made before this was recorded has no split.
+    split = [{"name": c["name"], "usd": round(float(c["projected_full_cost_usd"]) * scale, 4)}
+             for c in sample.get("columns") or [] if c.get("projected_full_cost_usd")]
     plan.update(
         sample={"run": run_dir.name, "rows": sample.get("rows_processed"), "cost_usd": sample.get("cost_usd"),
                 "started": sample.get("started"), "approved": record.get("approved", 0),
                 "rejected": record.get("rejected", 0)},
         projected_usd=round(projected, 4),
+        split=sorted(split, key=lambda c: -c["usd"]),
         verdict=record.get("verdict"),
     )
     if sample.get("failing_columns"):
@@ -942,6 +947,8 @@ def live_state(live: Path, with_rows: bool = True, row_limit: int | None = None)
             state["done"] = True
             state["run"] = event.get("run")
     state["cells_done"] = sum(len(r["cells"]) for r in state["rows"])
+    # Counted over every row, also those a full run does not send.
+    state["column_done"] = {c["name"]: sum(c["name"] in r["cells"] for r in state["rows"]) for c in state["columns"]}
     state["total_cells"] = len(state["rows"]) * len(state["columns"])
     state["total_rows"] = len(state["rows"])
     if not with_rows:

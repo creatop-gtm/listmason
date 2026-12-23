@@ -500,9 +500,10 @@ def execute(
             encoding="utf-8")
 
     list_cost = sum(s.list_cost_usd for s in all_stats)
-    projected = sum(s.list_cost_usd * (float(getattr(registry[c["type"]], "BATCH_DISCOUNT", 1.0))
-                                       if c.get("batch") is True else 1.0)
-                    for s, c in zip(all_stats, spec.columns))
+    projections = [s.list_cost_usd * (float(getattr(registry[c["type"]], "BATCH_DISCOUNT", 1.0))
+                                      if c.get("batch") is True else 1.0)
+                   for s, c in zip(all_stats, spec.columns)]
+    projected = sum(projections)
     failing = [s.name for s in all_stats if s.failing]
     summary = {
         "listmason": __version__,
@@ -534,7 +535,9 @@ def execute(
         "started": started.isoformat(timespec="seconds"),
         "finished": finished.isoformat(timespec="seconds"),
         "seconds": round((finished - started).total_seconds(), 1),
-        "columns": [s.as_dict(count) for s in all_stats],
+        # Each column with its own share of the projection, so a person sees where the money would go.
+        "columns": [s.as_dict(count) | {"projected_full_cost_usd": round(p / count * len(table.rows), 4) if count else 0.0}
+                    for s, p in zip(all_stats, projections)],
         "new_columns": [h for h in out_headers if h not in table.headers],
         "out_dir": str(out_dir),
         "output_csv": str(out_dir / "output.csv"),

@@ -2,9 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { CopyIcon, GithubLogoIcon, LinkedinLogoIcon, StarIcon, TerminalWindowIcon, UploadSimpleIcon, XLogoIcon } from "@phosphor-icons/react";
-import { createFolder, createTable, downloadUrl, getFull, moveTable, sendPlan, sendRows, startFull, switchUpdates, type FolderInfo, type SendBody, type SendPlan, type FullPlan, type Job, type RunData, type Updates } from "./api";
+import { createFolder, createTable, downloadUrl, getFull, moveTable, sendPlan, sendRows, startFull, switchUpdates, type FolderInfo, type SendBody, type SendPlan, type FullPlan, type Job, type RunData, type SpecData, type Updates } from "./api";
 import { isJudge, label, runLabel } from "./lib";
-import { Button, cx, Dialog, Lbl, Logo, Pick, say, TextBox, Tick, Toggle } from "./ui";
+import { Button, cx, Dialog, kindOfStep, Lbl, Logo, Pick, say, TextBox, Tick, Tile, Toggle } from "./ui";
 
 const usd = (x: number | null | undefined) => `$${Number(x || 0).toFixed(Number(x || 0) < 0.1 && Number(x || 0) > 0 ? 4 : 2)}`;
 const Foot = ({ children }: { children: React.ReactNode }) => <div className="dfoot">{children}</div>;
@@ -237,8 +237,27 @@ export function MoveDialog({ table, current, folders, onClose, onMoved }: {
 // Run all rows
 // ---------------------------------------------------------------------------
 
-export function FullRunDialog({ table, onClose, onStarted, onSample }: {
-  table: string; onClose: () => void; onStarted: (job: Job) => void; onSample: () => void;
+/** Which columns the money goes to: a bar each, as long as its share. */
+function Split({ plan, columns }: { plan: FullPlan; columns: SpecData["columns"] }) {
+  const total = plan.split.reduce((sum, c) => sum + c.usd, 0);
+  if (!total) return null;
+  const rest = columns.length - plan.split.length;
+  return (
+    <div className="split-cost" aria-label="Expected cost by column">
+      {plan.split.map((c) => {
+        const at = columns.find((x) => x.name === c.name);
+        const by = String(at?.config.model || at?.config.provider || "");
+        return <div key={c.name} className="splitrow">
+          {at && <Tile kind={kindOfStep(at)} size="sm" />}<span className="splitname">{label(c.name)}{by && <small>{by}</small>}</span>
+          <span className="splitbar"><i style={{ width: `${Math.max(2, (c.usd / total) * 100)}%` }} /></span><b>{usd(c.usd)}</b></div>;
+      })}
+      {rest > 0 && <p className="hint">The other {rest === 1 ? "column adds" : `${rest} columns add`} nothing to this. A provider you pay by plan or credits is not counted in dollars.</p>}
+    </div>
+  );
+}
+
+export function FullRunDialog({ table, columns, onClose, onStarted, onSample }: {
+  table: string; columns: SpecData["columns"]; onClose: () => void; onStarted: (job: Job) => void; onSample: () => void;
 }) {
   const [plan, setPlan] = useState<FullPlan | null>(null);
   const [error, setError] = useState("");
@@ -292,6 +311,7 @@ export function FullRunDialog({ table, onClose, onStarted, onSample }: {
           <dt>Expected cost</dt><dd><b>{usd(projected)}</b> for the whole list</dd>
           <dt>Stop at</dt><dd><span className="capline">$<TextBox label="Stop the run at this cost, in dollars" className="cap" value={cap} onChange={setCap} inputMode="decimal" /></span></dd>
         </dl>
+        <Split plan={plan} columns={columns} />
         {!capOk && <p className="hint bad">This has to be at least the expected {usd(projected)}, or the run would refuse to start.</p>}
         {capOk && plan.max_usd != null && Math.abs(capNumber - plan.max_usd) > 0.001 && <p className="hint">The table's cap changes from {usd(plan.max_usd)} to ${capNumber.toFixed(2)}{over ? ", since it was below the expected cost" : ""}.</p>}
         {plan.review_required && (plan.verdict === "go" ? <p className="hint">Your go on this sample is already recorded.</p>
