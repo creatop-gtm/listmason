@@ -67,6 +67,19 @@ class Page(unittest.TestCase):
     def cell(self, i):
         return self.page.get_by_role("gridcell", name=f"Maker {i}", exact=True)
 
+    def test_the_details_slide_in_without_moving_the_page(self):
+        self.cell(0).click()
+        self.page.locator(".panel").wait_for()
+        self.page.keyboard.press("Space")
+        self.page.locator(".panel").wait_for(state="detached")
+        # The widest the page gets, frame by frame, while Space opens the details again.
+        self.page.evaluate("""() => { window.__wide = new Promise((done) => { let most = 0, start = performance.now(); const look = () => {
+            most = Math.max(most, document.documentElement.scrollWidth - innerWidth);
+            if (performance.now() - start < 500) requestAnimationFrame(look); else done(most); }; look(); }); }""")
+        self.page.keyboard.press("Space")
+        self.page.locator(".panel").wait_for()
+        self.assertEqual(self.page.evaluate("() => window.__wide"), 0)
+
     def drag(self, first, last):
         """From one row's cell to another's, aimed before the button goes down, as a hand does."""
         a, b = self.cell(first).bounding_box(), self.cell(last).bounding_box()

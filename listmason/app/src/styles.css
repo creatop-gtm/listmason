@@ -234,7 +234,7 @@ body.dragging-row, body.dragging-row * { cursor: grabbing !important; user-selec
 .empty { margin: auto; padding: 32px; color: var(--mut); text-align: center; max-width: 460px; }
 
 /* ---------- the side panel ---------- */
-.panel { width: 400px; flex: none; border-left: 1px solid var(--line); background: #fff; display: flex; flex-direction: column; min-height: 0; }
+.panel { width: 400px; flex: none; border-left: 1px solid var(--line); background: #fff; display: flex; flex-direction: column; min-height: 0; overflow: clip; /* while it slides in, it never makes the page wider */ }
 .phead { flex: none; display: flex; align-items: center; gap: 2px; padding: 10px 10px 10px 16px; border-bottom: 1px solid var(--line); }
 .phead .tile { margin-right: 8px; }
 .ptitle { flex: 1; min-width: 0; }
