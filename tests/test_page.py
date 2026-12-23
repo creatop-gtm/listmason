@@ -256,6 +256,87 @@ class Page(unittest.TestCase):
         self.page.get_by_role("tab", name="Rejected").click()
         self.assertEqual(self.picked(), "")  # nothing stays picked that is no longer shown
 
+    def framed(self):
+        """The rows and the columns in the pick, counted from 1 on screen, and where each frame starts and ends."""
+        return self.page.evaluate("""() => {
+            const cells = [...document.querySelectorAll('[role=gridcell].inrange')], rows = new Set(), cols = new Set();
+            const row = (c) => Number(c.closest('[role=row]').getAttribute('aria-rowindex')) - 1, col = (c) => Number(c.getAttribute('aria-colindex')) - 1;
+            const at = (name, of) => [...new Set(cells.filter((c) => c.classList.contains(name)).map(of))].sort((a, b) => a - b);
+            cells.forEach((c) => { rows.add(row(c)); cols.add(col(c)); });
+            return { rows: [...rows].sort((a, b) => a - b), cols: [...cols].sort((a, b) => a - b), tops: at('edge-top', row), bottoms: at('edge-bottom', row), lefts: at('first', col), rights: at('last', col) };
+        }""")
+
+    def test_rows_apart_from_each_other_are_picked_one_by_one(self):
+        number, more = self.page.locator(".rn"), ["ControlOrMeta"]
+        number.nth(0).click()
+        number.nth(6).click(modifiers=more)
+        number.nth(3).click(modifiers=more)
+        self.assertIn("9 cells", self.picked())
+        frame = self.framed()
+        self.assertEqual((frame["rows"], frame["tops"], frame["bottoms"]), ([1, 4, 7], [1, 4, 7], [1, 4, 7]))
+        self.press("ControlOrMeta+c")
+        self.page.get_by_text("Copied 9 cells").first.wait_for()
+        number.nth(3).click(modifiers=more)  # a second click takes it out
+        self.assertEqual(self.framed()["rows"], [1, 7])
+        number.nth(4).click(modifiers=more)
+        number.nth(5).click(modifiers=["Shift"])  # Shift goes on from the last one, and the others stay
+        frame = self.framed()
+        self.assertEqual((frame["rows"], frame["tops"], frame["bottoms"]), ([1, 5, 6, 7], [1, 5], [1, 7]))
+        number.nth(4).click(modifiers=more)
+        number.nth(5).click(modifiers=more)
+        self.press("a")
+        self.page.get_by_text("2 rows approved").first.wait_for()
+        self.assert_decided(["approve", "", "", "", "", "", "approve", ""])
+
+    def test_the_keys_never_fill_the_gaps_between_picked_rows(self):
+        number, more = self.page.locator(".rn"), ["ControlOrMeta"]
+        number.nth(0).click(modifiers=more)
+        number.nth(4).click(modifiers=more)
+        self.press("Shift+ArrowDown")
+        self.assertEqual(self.framed()["rows"], [1, 5, 6])
+        self.press("Shift+ArrowLeft")  # fewer columns, the same rows
+        self.assertEqual((self.framed()["rows"], self.framed()["cols"]), ([1, 5, 6], [1, 2]))
+        self.press("Shift+Space")
+        self.assertEqual((self.framed()["rows"], self.framed()["cols"]), ([1, 5, 6], [1, 2, 3]))
+        # Once let go of, by Escape or a click, none of them comes back.
+        self.press("Escape")
+        number.nth(6).click(modifiers=["Shift"])
+        self.assertNotIn(1, self.framed()["rows"])
+        self.press("Escape")
+        number.nth(0).click(modifiers=more)
+        number.nth(4).click(modifiers=more)
+        number.nth(2).click()
+        self.assertEqual(self.framed()["rows"], [3])
+        number.nth(2).click(modifiers=more)  # the last one out
+        self.assertEqual(self.picked(), "")
+
+    def test_a_row_added_to_a_drag_keeps_its_rows(self):
+        self.drag(1, 2)
+        self.page.locator(".rn").nth(5).click(modifiers=["ControlOrMeta"])
+        self.assertEqual((self.framed()["rows"], self.framed()["cols"]), ([2, 3, 6], [1, 2, 3]))
+
+    def test_columns_apart_from_each_other_are_picked_one_by_one(self):
+        heading, more = self.page.locator(".hcell"), ["ControlOrMeta"]
+        heading.nth(0).click(modifiers=more)
+        heading.nth(2).click(modifiers=more)
+        self.page.locator(".menu").wait_for(state="detached")
+        self.assertIn(f"{ROWS * 2} cells", self.picked())
+        frame = self.framed()
+        self.assertEqual((frame["cols"], frame["lefts"], frame["rights"], len(frame["rows"])), ([1, 3], [1, 3], [1, 3], ROWS))
+        heading.nth(0).click(modifiers=more)
+        self.assertEqual(self.framed()["cols"], [3])
+        self.page.locator(".rn").nth(1).click(modifiers=more)  # a row starts a pick of its own
+        self.assertEqual((self.framed()["rows"], self.framed()["cols"]), ([2], [1, 2, 3]))
+
+    def test_a_provider_says_what_it_needs_and_costs_on_hover(self):
+        self.page.get_by_role("button", name="Add column").first.click()
+        self.page.locator(".popt").get_by_text("Work email", exact=True).click()
+        names = self.page.locator(".step .stepname")
+        names.first.wait_for()
+        for said, hover in zip(names.all_inner_texts(), names.evaluate_all("(all) => all.map((e) => e.title)")):
+            self.assertNotRegex(said, "(?i)plan|credits|from ")
+            self.assertRegex(hover, "^From .+, (free|monthly plan|uses credits|.+a find)$")
+
     def test_a_headings_menu_is_short_and_sorts_and_filters_by_that_column(self):
         def choices():
             return self.page.locator(".menu").first.get_by_role("menuitem").all_inner_texts()

@@ -74,6 +74,9 @@ const fromWhat = (inputs: string[]) => {
   return "From " + inputs.map((i) => words[i] || label(i)).join(", ").replace(/, ([^,]*)$/, " and $1");
 };
 
+/** What a provider needs and how it charges, shown on hover so the list stays names and switches. */
+const onHover = (a: Action) => `${fromWhat(a.inputs)}, ${priceText(a.info).toLowerCase()}`;
+
 // Headers an input is usually found under, most likely first.
 const INPUT_HEADERS: Record<string, string[]> = {
   domain: ["website", "domain", "company_website", "company domain", "company_domain", "company website", "url"],
@@ -407,7 +410,7 @@ export function JobEditor({ spec, name, index, job, sample, onSaved, onCancel, o
                 <div key={s.use} className={cx("step drag", !active && "off", drag === i && "held")} draggable onDragStart={() => setDrag(i)} onDragEnd={() => setDrag(null)}
                   onDragOver={(e) => e.preventDefault()} onDrop={() => { if (drag !== null) move(drag, i); setDrag(null); }}>
                   <DotsSixVerticalIcon weight="bold" className="grab" /><Logo name={a.info.name} size={24} />
-                  <span className="stepname">{a.info.name}<small>{fromWhat(a.inputs)}, {priceText(a.info).toLowerCase()}{a.tested ? "" : ", not tested"}</small></span>
+                  <span className="stepname" title={onHover(a)}>{a.info.name}{!a.tested && <small>Not tested</small>}</span>
                   <KeyTag set={a.info.key_set} envName={a.info.key_env} label={a.info.name} onSaved={reload} />
                   <span className="moves"><button type="button" aria-label={`Move ${a.info.name} up`} onClick={() => move(i, i - 1)}><CaretUpIcon weight="bold" /></button><button type="button" aria-label={`Move ${a.info.name} down`} onClick={() => move(i, i + 1)}><CaretDownIcon weight="bold" /></button></span>
                   <Toggle label={`Use ${a.info.name}`} on={s.on} onChange={(on) => setSteps(steps.map((x) => (x.use === s.use ? { ...x, on } : x)))} />
@@ -415,7 +418,7 @@ export function JobEditor({ spec, name, index, job, sample, onSaved, onCancel, o
               );
             }) : actions.map((a) => (
               <label key={a.use} className="step choose"><input type="radio" name="provider" checked={single === a.use} onChange={() => setSingle(a.use)} /><Logo name={a.info.name} size={24} />
-                <span className="stepname">{a.info.name}<small>{fromWhat(a.inputs)}, {priceText(a.info).toLowerCase()}{a.tested ? "" : ", not tested"}</small></span>
+                <span className="stepname" title={onHover(a)}>{a.info.name}{!a.tested && <small>Not tested</small>}</span>
                 <KeyTag set={a.info.key_set} envName={a.info.key_env} label={a.info.name} onSaved={reload} /></label>
             ))}
           </div>

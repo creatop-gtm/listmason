@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { DataGrid, Row as GridRow, type CellKeyboardEvent, type Column, type DataGridHandle, type PositionChangeArgs } from "react-data-grid";
 import { ArrowDownIcon, ArrowUpIcon, CheckIcon, CurrencyDollarIcon, DotsSixVerticalIcon, ExclamationMarkIcon, NoteIcon, PencilSimpleIcon, PlusIcon, PushPinIcon, StarIcon, TextTIcon, XIcon, type Icon } from "@phosphor-icons/react";
 import type { Cell, Row, RunData, Step } from "./api";
-import { ADD, answersOf, checkSource, FIELD, fieldsOf, isJudge, label, linkOf, money, NUM, oneLine, PAID, REVIEW, shortSource, shortUrl, toneOf, toReview, TOTALS, verdictOf, type CellRange, type Summary } from "./lib";
+import { ADD, ADD_KEY, addsOne, answersOf, checkSource, FIELD, fieldsOf, isJudge, isRightClick, label, linkOf, money, NUM, oneLine, PAID, REVIEW, shortSource, shortUrl, toneOf, toReview, TOTALS, verdictOf, type CellRange, type Summary } from "./lib";
 import { cx, kindOfColumn, kindOfStep, Letter, Linked, Logo, Tag } from "./ui";
 
 export type GridApi = {
@@ -70,7 +70,7 @@ export function Grid(props: {
     return num ? Number(num) : null;
   };
   // A press that does not move is a click on the number, and picks the whole row.
-  const startRowDrag = (from: number, x: number, y: number, shift: boolean) => {
+  const startRowDrag = (from: number, x: number, y: number, shift: boolean, one: boolean) => {
     let moved = false;
     const move = (e: PointerEvent) => {
       if (!moved && Math.abs(e.clientX - x) < 5 && Math.abs(e.clientY - y) < 5) return;
@@ -82,7 +82,7 @@ export function Grid(props: {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       document.body.classList.remove("dragging-row");
-      if (!moved) { pickRowsRef.current(from, shift); return; }
+      if (!moved) { pickRowsRef.current(from, shift, one); return; }
       const to = rowUnder(e.clientX, e.clientY);
       setDragRow(null);
       if (to && to !== from) moveRef.current(from, to);
@@ -116,38 +116,76 @@ export function Grid(props: {
     if (i < 0 || j < 0 || p < 0 || q < 0) return null;
     return { cols: keys.slice(Math.min(p, q), Math.max(p, q) + 1), rows: list.slice(Math.min(i, j), Math.max(i, j) + 1) };
   };
-  const same = (a: CellRange | null, b: CellRange | null) => !!a && !!b && a.rows.length === b.rows.length && a.cols.length === b.cols.length
-    && a.rows[0] === b.rows[0] && a.cols[0] === b.cols[0];
+  const alike = <T,>(a: T[], b: T[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+  const same = (a: CellRange | null, b: CellRange | null) => !!a && !!b && alike(a.rows, b.rows) && alike(a.cols, b.cols);
   const dataKeys = () => keysRef.current.filter((k) => k !== NUM && k !== ADD);
-  const pick = (a: At, b: At) => {
+  // Rows and columns picked one by one, apart from the block between anchor and head. They stay while that block changes.
+  const NONE: CellRange = { rows: [], cols: [] };
+  const kept = useRef<CellRange>(NONE);
+  /** The block between two cells, together with what was picked apart from it. */
+  const withKept = (a: At, b: At): CellRange | null => {
+    const block = between(a, b), { rows: r, cols: c } = kept.current;
+    if (!block || (!r.length && !c.length)) return block;
+    const inRows = new Set([...r, ...block.rows]), inCols = new Set([...c, ...block.cols]);
+    return { rows: rowsRef.current.map((x) => x.row).filter((x) => inRows.has(x)), cols: dataKeys().filter((k) => inCols.has(k)) };
+  };
+  const pick = (a: At, b: At, keep: CellRange = NONE) => {
     anchor.current = a;
     head.current = b;
-    onRange(a.row === b.row && a.col === b.col ? null : between(a, b));
+    kept.current = keep;
+    onRange(a.row === b.row && a.col === b.col && !keep.rows.length && !keep.cols.length ? null : withKept(a, b));
   };
+  /** What was picked one by one, as long as the pick is still on screen: Escape or a filter lets go of it too. */
+  const keptNow = () => (rangeRef.current ? kept.current : NONE);
   const placeOf = (at: At) => ({ rowIdx: rowsRef.current.findIndex((r) => r.row === at.row), idx: keysRef.current.indexOf(at.col) });
   const standOn = (at: At) => handle.current?.setActivePosition(placeOf(at), { shouldFocus: true });
   /** Where the pick on screen starts and ends, or the cell itself when nothing is picked. */
   const ends = (at: At): { a: At; b: At } => {
     const now = rangeRef.current;
     if (!now) return { a: at, b: at };
-    if (anchor.current && head.current && same(between(anchor.current, head.current), now)) return { a: anchor.current, b: head.current };
+    if (anchor.current && head.current && same(withKept(anchor.current, head.current), now)) return { a: anchor.current, b: head.current };
     return { a: { row: now.rows[0], col: now.cols[0] }, b: { row: now.rows[now.rows.length - 1], col: now.cols[now.cols.length - 1] } };
   };
-  const pickRows = (row: number, shift: boolean) => {
+  /** One more row or column in the pick, or one less when it was in it: what is picked after that, and the one the next Shift
+   *  starts from. A pick that runs the other way (whole columns, when a row is added) is let go of first. */
+  const oneMore = <T,>(all: T[], now: T[] | undefined, whole: boolean, one: T): { left: T[]; from: T | undefined; added: boolean } => {
+    const on = new Set(now && (whole || now.length < all.length) ? now : []);
+    const added = !on.delete(one);
+    const left = all.filter((x) => on.has(x)), at = all.indexOf(one);
+    return { left, added, from: added ? one : left.filter((x) => all.indexOf(x) < at).pop() ?? left[0] };
+  };
+  const pickRows = (row: number, shift: boolean, one = false) => {
     const keys = dataKeys();
     if (live || !keys.length) return;
-    const from = shift && anchor.current ? anchor.current.row : row;
-    pick({ row: from, col: keys[0] }, { row, col: keys[keys.length - 1] });
+    const left = keys[0], right = keys[keys.length - 1];
+    if (one && !shift) {
+      const now = rangeRef.current;
+      const next = oneMore(rowsRef.current.map((r) => r.row), now?.rows, keys.every((k) => now?.cols.includes(k)), row);
+      if (next.from === undefined) { kept.current = NONE; onRange(null); return; }
+      pick({ row: next.from, col: left }, { row: next.from, col: right }, { rows: next.left, cols: [] });
+      if (!next.added) return; // the table stays where it is
+    } else {
+      const from = shift && anchor.current ? anchor.current.row : row;
+      pick({ row: from, col: left }, { row, col: right }, { rows: shift ? keptNow().rows : [], cols: [] });
+    }
     standOn({ row, col: standing.current && keys.includes(standing.current.col) ? standing.current.col : keys[0] });
   };
   const pickRowsRef = useRef(pickRows);
   pickRowsRef.current = pickRows;
-  const pickCols = (key: string, shift: boolean) => {
+  const pickCols = (key: string, shift: boolean, one = false) => {
     const list = rowsRef.current;
     if (live || !list.length) return;
-    // Shift reaches on from a column already picked whole; from anything else it picks just this one.
-    const from = shift && anchor.current && rangeRef.current?.rows.length === list.length ? anchor.current.col : key;
-    pick({ row: list[0].row, col: from }, { row: list[list.length - 1].row, col: key });
+    const top = list[0].row, bottom = list[list.length - 1].row, whole = rangeRef.current?.rows.length === list.length;
+    if (one && !shift) {
+      const next = oneMore(dataKeys(), rangeRef.current?.cols, whole, key);
+      if (next.from === undefined) { kept.current = NONE; onRange(null); return; }
+      pick({ row: top, col: next.from }, { row: bottom, col: next.from }, { rows: [], cols: next.left });
+      if (!next.added) return;
+    } else {
+      // Shift reaches on from a column already picked whole; from anything else it picks just this one.
+      const reach = shift && !!anchor.current && whole;
+      pick({ row: top, col: reach ? anchor.current!.col : key }, { row: bottom, col: key }, { rows: [], cols: reach ? keptNow().cols : [] });
+    }
     // The keyboard follows into the column without losing its row.
     standOn({ row: list.some((r) => r.row === standing.current?.row) ? standing.current!.row : list[0].row, col: key });
   };
@@ -184,8 +222,8 @@ export function Grid(props: {
     if (e.key === " ") {
       if (!e.shiftKey && !e.ctrlKey) { onSpace(at.row, at.col); return; }
       if (live) return;
-      if (e.shiftKey) pick({ row: a.row, col: left }, { row: b.row, col: right });
-      else pick({ row: top, col: a.col }, { row: bottom, col: b.col });
+      if (e.shiftKey) pick({ row: a.row, col: left }, { row: b.row, col: right }, { rows: keptNow().rows, cols: [] });
+      else pick({ row: top, col: a.col }, { row: bottom, col: b.col }, { rows: [], cols: keptNow().cols });
       return;
     }
     const grow = e.shiftKey && !live;
@@ -194,10 +232,11 @@ export function Grid(props: {
     const go = (i: number, step: number, last: number) => (edge && step ? (step < 0 ? 0 : last) : Math.min(last, Math.max(0, i + step)));
     const to = { row: list[go(list.findIndex((r) => r.row === from.row), down, list.length - 1)].row, col: keys[go(keys.indexOf(from.col), over, keys.length - 1)] };
     if (grow) {
-      pick(a, to);
+      pick(a, to, keptNow());
       handle.current?.scrollToCell(down ? { rowIdx: placeOf(to).rowIdx } : { idx: placeOf(to).idx });
     } else {
       anchor.current = head.current = to;
+      kept.current = NONE;
       if (rangeRef.current) onRange(null);
       standOn(to);
     }
@@ -209,6 +248,7 @@ export function Grid(props: {
       return true;
     }
     anchor.current = head.current = { col: key, row };
+    kept.current = NONE;
     onHold(true);
     if (rangeRef.current) onRange(null);
     const move = (e: PointerEvent) => {
@@ -234,6 +274,16 @@ export function Grid(props: {
     return false;
   };
   const inRange = useMemo(() => new Set(range?.rows || []), [range]);
+  // Every run of picked rows is framed on its own: where one starts and where it ends, as the rows stand on screen.
+  const [tops, bottoms] = useMemo(() => {
+    const ends: [Set<number>, Set<number>] = [new Set(), new Set()];
+    if (range) rows.forEach((r, i) => {
+      if (!inRange.has(r.row)) return;
+      if (!inRange.has(rows[i - 1]?.row)) ends[0].add(r.row);
+      if (!inRange.has(rows[i + 1]?.row)) ends[1].add(r.row);
+    });
+    return ends;
+  }, [range, inRange, rows]);
   const colsInRange = useMemo(() => new Set(range?.cols || []), [range]);
   const stepFields = useMemo(() => Object.fromEntries(data.steps.map((s) => [s.name, fieldsOf(data, s.name)])), [data]);
   // Steps that answer in a word or two (yes, no, high) show their answers as tags.
@@ -249,7 +299,7 @@ export function Grid(props: {
     // A click opens the column's menu under its heading; dragging the heading moves the column.
     const openUnder = (key: string) => (e: React.MouseEvent) => {
       e.stopPropagation();
-      if (e.shiftKey || e.metaKey || e.ctrlKey) { pickColsRef.current(key, e.shiftKey); return; }
+      if (e.shiftKey || addsOne(e)) { pickColsRef.current(key, e.shiftKey, addsOne(e)); return; }
       const box = e.currentTarget.getBoundingClientRect();
       onHeaderMenu(key, box.left + 4, box.top + 34);
     };
@@ -277,8 +327,8 @@ export function Grid(props: {
       {
         key: NUM, name: "", width: 48, frozen: true, resizable: false,
         renderCell: ({ row }) => (
-          <span className="rn grip" title="Click to select this row, drag to move it"
-            onPointerDown={(e) => { if (e.button === 0) { e.preventDefault(); e.stopPropagation(); startRowDrag(row.row, e.clientX, e.clientY, e.shiftKey); } }}>
+          <span className="rn grip" title={`Click to select this row, ${ADD_KEY}+click to select several, drag to move it`}
+            onPointerDown={(e) => { if (e.button === 0 && !isRightClick(e)) { e.preventDefault(); e.stopPropagation(); startRowDrag(row.row, e.clientX, e.clientY, e.shiftKey, addsOne(e)); } }}>
             <DotsSixVerticalIcon weight="bold" /><b>{row.row}</b>
           </span>
         ),
@@ -373,17 +423,20 @@ export function Grid(props: {
       if (kb === NUM || ka === ADD) return 1;
       return (at.get(ka) ?? 1000 + natural.get(ka)!) - (at.get(kb) ?? 1000 + natural.get(kb)!);
     });
-    return placed
-      .filter((c) => !hidden.includes(String(c.key)))
+    const onShow = placed.filter((c) => !hidden.includes(String(c.key)));
+    const fixed = (key: string) => key === NUM || pinned.includes(key);
+    const across = [...onShow.filter((c) => fixed(String(c.key))), ...onShow.filter((c) => !fixed(String(c.key)))].map((c) => String(c.key));
+    return onShow
       .map((c) => {
         const key = String(c.key);
         const movable = key !== NUM && key !== ADD;
-        const edge = range && colsInRange.has(key) ? `inrange${range.cols[0] === key ? " first" : ""}${range.cols[range.cols.length - 1] === key ? " last" : ""}` : "";
-        return { ...c, draggable: movable, frozen: key === NUM || pinned.includes(key),
-          // The block is framed on all four sides: its first and last rows carry the top and bottom lines.
-          cellClass: movable && edge ? (row: Row) => (inRange.has(row.row) ? cx(edge, range!.rows[0] === row.row && "edge-top", range!.rows[range!.rows.length - 1] === row.row && "edge-bottom") : undefined) : undefined };
+        const place = across.indexOf(key);
+        const edge = colsInRange.has(key) ? cx("inrange", !colsInRange.has(across[place - 1]) && "first", !colsInRange.has(across[place + 1]) && "last") : "";
+        return { ...c, draggable: movable, frozen: fixed(key),
+          // Each block is framed on all four sides: its first and last rows carry the top and bottom lines.
+          cellClass: movable && edge ? (row: Row) => (inRange.has(row.row) ? cx(edge, tops.has(row.row) && "edge-top", bottoms.has(row.row) && "edge-bottom") : undefined) : undefined };
       });
-  }, [data, first, rest, n, counts, column, onHeaderMenu, hidden, pinned, sort, order, live, range, inRange, colsInRange, fieldsOpen, stepFields, editable, onToggleFields, onEditColumn, onAdd, answers]);
+  }, [data, first, rest, n, counts, column, onHeaderMenu, hidden, pinned, sort, order, live, inRange, colsInRange, tops, bottoms, fieldsOpen, stepFields, editable, onToggleFields, onEditColumn, onAdd, answers]);
   keysRef.current = [...columns.filter((c) => c.frozen), ...columns.filter((c) => !c.frozen)].map((c) => String(c.key));
 
   // Moving on from the panel or with A and R brings the next cell into view.

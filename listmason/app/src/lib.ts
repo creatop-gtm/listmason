@@ -95,8 +95,13 @@ export function kindOf(data: RunData, row: Row, key: string): ResultKind {
   if (key === data.edit_column && row.edited) return "filled";
   return cell.value?.trim() ? "filled" : "empty";
 }
-/** A block of cells picked by dragging or with shift-click: columns left to right, rows by row number. */
+/** The cells picked: these rows in these columns. Both can have gaps (Cmd or Ctrl and a click), and both are in the order on screen. */
 export type CellRange = { cols: string[]; rows: number[] };
+const MAC = /Mac/.test(navigator.platform);
+/** The key that adds one more to what is picked. On a Mac, Ctrl and a click is a right-click. */
+export const ADD_KEY = MAC ? "Cmd" : "Ctrl";
+export const addsOne = (e: { metaKey: boolean; ctrlKey: boolean }) => (MAC ? e.metaKey : e.ctrlKey);
+export const isRightClick = (e: { ctrlKey: boolean }) => MAC && e.ctrlKey;
 export type FilterState = { key: string; value?: string; result?: "filled" | "empty" | "ran" | "error" | "skipped" };
 export const RESULT_WORDS: Record<NonNullable<FilterState["result"]>, string> = {
   filled: "has a result", empty: "is empty or not found", ran: "was not skipped", error: "failed", skipped: "was skipped",
