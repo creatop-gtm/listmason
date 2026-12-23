@@ -21,7 +21,9 @@ doc = "A work email from a full name and the company's domain (best) or name."
 job = "work_email"
 path = "/search/name"
 inputs = ["full_name", "company"]
-json = { name = "{{full_name}}", domain = "{{company}}" }
+optional = ["domain"]
+clean = { domain = "domain" }
+json = { name = "{{full_name}}", domain = "{{domain|company}}" }
 value = "contact.email"
 
 [actions.email]

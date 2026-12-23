@@ -1,6 +1,6 @@
 # Setting up ListMason
 
-ListMason is an alpha, released for testing. Start with small lists, and open an issue when something breaks.
+ListMason is a public beta. Start with small lists, and open an issue when something breaks.
 
 For a person installing ListMason, and for the agent helping them (Claude Code, Codex, or any other that can run commands). An agent can run every step below. The keys are yours to supply.
 

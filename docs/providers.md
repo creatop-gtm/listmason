@@ -44,7 +44,7 @@ fields = { mx = "mx.0.host" }          # optional: extra outputs, written as <co
 
 An action may set `found`, `found_is`, `error`, `miss_error`, and `cost_per_hit` of its own, which replace the provider's.
 
-**Templates** in a provider file are the provider's own: `{{key}}` is the API key and `{{linkedin_url}}` is the action's input of that name. A string that is only `{{titles:list}}` becomes a JSON list, split on commas, semicolons, and new lines; `{{count:int}}` becomes a number. Empty strings and lists are left out of the request, so an optional input the row does not have is never sent blank.
+**Templates** in a provider file are the provider's own: `{{key}}` is the API key and `{{linkedin_url}}` is the action's input of that name. A string that is only `{{titles:list}}` becomes a JSON list, split on commas, semicolons, and new lines; `{{count:int}}` becomes a number. `{{domain|company}}` is the first of the two that is not empty. Empty strings and lists are left out of the request, so an optional input the row does not have is never sent blank.
 
 **Dotted paths** walk the JSON answer: `results.0.person.full_name` is the first result's person's name.
 

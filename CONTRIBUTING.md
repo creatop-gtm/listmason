@@ -1,6 +1,6 @@
 # Contributing
 
-ListMason is an alpha, so the most useful thing you can do is run it on a small list and say what broke.
+ListMason is a public beta, so the most useful thing you can do is run it on a small list and say what broke.
 
 ## Report a problem or ask for something
 

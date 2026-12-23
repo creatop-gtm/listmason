@@ -10,7 +10,7 @@
 <h3>World-class outbound campaigns, built by your AI agent and sent from any tool you like.</h3>
 
 <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-1D8474?labelColor=2B2F33"></a>
-<a href="https://github.com/creatop-gtm/listmason/releases"><img alt="Status: alpha" src="https://img.shields.io/badge/status-alpha-B7791F?labelColor=2B2F33"></a>
+<a href="https://github.com/creatop-gtm/listmason/releases"><img alt="Status: public beta" src="https://img.shields.io/badge/status-public_beta-B7791F?labelColor=2B2F33"></a>
 <a href="#install-it"><img alt="Works with Claude Code and Codex" src="https://img.shields.io/badge/works_with-Claude_Code_and_Codex-0C4B46?labelColor=2B2F33"></a>
 <a href="#open-it"><img alt="Runs on Mac, Windows, and Linux" src="https://img.shields.io/badge/runs_on-Mac%2C_Windows%2C_and_Linux-0C4B46?labelColor=2B2F33"></a>
 <a href="https://github.com/creatop-gtm/listmason/actions/workflows/tests.yml"><img alt="Tests" src="https://github.com/creatop-gtm/listmason/actions/workflows/tests.yml/badge.svg?branch=main"></a>
@@ -27,7 +27,7 @@ ListMason gives an AI agent such as Claude Code or Codex everything it needs to 
 
 Free and MIT licensed. Built by [Creatop](https://creatop.net/), a B2B outbound agency, as an internal tool and open-sourced to the community.
 
-> **This is an alpha, released for testing.** Start with small lists, and tell us what breaks by [opening an issue](https://github.com/creatop-gtm/listmason/issues). Commands and file formats may change between versions.
+> **This is a public beta.** It is still early: start with small lists, and tell us what breaks by [opening an issue](https://github.com/creatop-gtm/listmason/issues). Commands and file formats may change between versions.
 
 ## Install it
 

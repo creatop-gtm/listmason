@@ -238,6 +238,18 @@ class WaterfallTests(unittest.TestCase):
         self.assertTrue(any("cost_per_check is required" in p for p in
                             waterfall.validate({**ok, "verify": "chk"}, self.ctx)))
 
+    def test_the_website_goes_before_the_company_name(self):
+        for step, sent in (("findymail.email_by_name", "domain"), ("icypeas.email", "domainOrCompany")):
+            provider, name = step.split(".")
+            action = P.load(provider)["actions"][name]
+            for given, wanted in (({"company": "Acme Inc", "domain": "https://www.acme.com/about"}, "acme.com"),
+                                  ({"company": "Acme Inc"}, "Acme Inc"), ({"domain": "acme.com"}, "acme.com")):
+                values = {n: P.clean(action.get("clean", {}).get(n, "text"), waterfall._input({"full_name": "Ann Lee", **given}, n))
+                          for n in action["inputs"] + action["optional"]}
+                with self.subTest(step, given=given):
+                    self.assertTrue(all(values[n] for n in action["inputs"]))
+                    self.assertEqual(P.render(action["json"], values)[sent], wanted)
+
     def test_estimate_is_the_worst_case(self):
         self.assertAlmostEqual(waterfall.estimate(self.cfg(verify="chk", cost_per_check=0.002), 10, self.ctx),
                                10 * (0.0 + 0.01 + 2 * 0.002))

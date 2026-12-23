@@ -399,6 +399,21 @@ class Page(unittest.TestCase):
         self.press("Space")
         self.page.locator("aside").get_by_text("Maker 3", exact=True).first.wait_for()
 
+    def test_a_website_is_never_taken_from_the_page_s_text(self):
+        # "website" is what the column that reads a page is usually called, so it holds text, not an address.
+        app_server.create_table(self.dir, "guess", "guess.csv", "company,website,domain,first_name,last_name\n"
+                                "Acme,Injection moulding for medical housings. Two plants.,acme.example,Ann,Lee\n", "lists")
+        app_server.create_table(self.dir, "plain", "plain.csv", "company,website\nAcme,https://www.acme.example/about\n", "lists")
+        for table, wanted in (("guess", "acme.example"), ("plain", "https://www.acme.example/about")):
+            with self.subTest(table):
+                self.page.goto(self.page.url.split("#")[0] + f"#folder=lists&table={table}&run=")
+                self.page.get_by_role("gridcell").filter(has_text="Acme").first.wait_for()
+                self.page.get_by_role("button", name="Add column").first.click()
+                self.page.locator("aside").get_by_text("Work email", exact=True).first.click()
+                self.page.locator("aside").get_by_text("Company website", exact=False).first.wait_for()
+                self.assertIn(wanted, self.page.locator("aside").inner_text())
+                self.assertNotIn("Injection", self.page.locator("aside").inner_text())
+
     def test_web_addresses_open_in_a_new_tab(self):
         app_server.create_table(self.dir, "links", "links.csv", "company,website,company_linkedin,city,note\n"
                                 "data.example,brackenfold.example,https://www.linkedin.com/company/brackenfold,St.Louis,see https://a.example now\n"

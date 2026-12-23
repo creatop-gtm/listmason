@@ -73,7 +73,7 @@ JOBS = {
 CLEANERS = ("domain", "url", "linkedin", "email", "text")
 METHODS = {"GET", "POST"}
 
-_TEMPLATE = re.compile(r"\{\{\s*([a-z][a-z0-9_]*)\s*(?::\s*(list|int))?\s*\}\}")
+_TEMPLATE = re.compile(r"\{\{\s*([a-z][a-z0-9_]*(?:\s*\|\s*[a-z][a-z0-9_]*)*)\s*(?::\s*(list|int))?\s*\}\}")
 _NAME = re.compile(r"^[a-z][a-z0-9_]*$")
 
 
@@ -165,7 +165,7 @@ def fingerprint(provider_name: str, action_name: str) -> str:
 def _templates(obj) -> set[str]:
     found: set[str] = set()
     if isinstance(obj, str):
-        found.update(m.group(1) for m in _TEMPLATE.finditer(obj))
+        found.update(n.strip() for m in _TEMPLATE.finditer(obj) for n in m.group(1).split("|"))
     elif isinstance(obj, dict):
         for v in obj.values():
             found |= _templates(v)
@@ -349,13 +349,19 @@ def split_list(text: str) -> list[str]:
     return [part.strip() for part in re.split(r"[,;\n]", str(text or "")) if part.strip()]
 
 
+def _first(names: str, values: dict) -> str:
+    """``domain|company``: the first of these inputs that is not empty."""
+    return next((v for n in names.split("|") if (v := str(values.get(n.strip()) or ""))), "")
+
+
 def render(obj, values: dict):
     """Fill the provider's templates. A whole-string ``{{x:list}}`` or
-    ``{{x:int}}`` becomes a list or a number; anything else is text."""
+    ``{{x:int}}`` becomes a list or a number; anything else is text. ``{{x|y}}``
+    is x, or y when x is empty."""
     if isinstance(obj, str):
         whole = _TEMPLATE.fullmatch(obj.strip())
         if whole:
-            raw = values.get(whole.group(1), "")
+            raw = _first(whole.group(1), values)
             kind = whole.group(2)
             if kind == "list":
                 return split_list(raw)
@@ -365,7 +371,7 @@ def render(obj, values: dict):
                 except ValueError:
                     return ""
             return str(raw)
-        return _TEMPLATE.sub(lambda m: str(values.get(m.group(1), "")), obj)
+        return _TEMPLATE.sub(lambda m: _first(m.group(1), values), obj)
     if isinstance(obj, dict):
         return {k: render(v, values) for k, v in obj.items()}
     if isinstance(obj, list):

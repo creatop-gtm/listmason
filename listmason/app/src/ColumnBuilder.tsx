@@ -97,9 +97,14 @@ const INPUT_LABEL: Record<string, string> = { linkedin_url: "LinkedIn URL", comp
 // In a waterfall these are filled from the others when the list has no column for them.
 const DERIVED = new Set(["full_name", "website", "company_name"]);
 
-function guessColumn(input: string, columns: string[]): string {
+const ADDRESS = /^(https?:\/\/)?[^\s/@]+\.[^\s/@]{2,}(\/\S*)?$/i;
+
+/** The column an input is most likely in. A "website" column often holds the page's text, not its address,
+    so a website is only taken from a column whose cell looks like one, or is empty. */
+function guessColumn(input: string, columns: string[], sample: Sample): string {
   const wanted = INPUT_HEADERS[input] || [input];
-  return wanted.map((w) => columns.find((c) => c.toLowerCase() === w)).find(Boolean) || "";
+  const fits = (c: string) => (input !== "domain" && input !== "website") || !sample[c]?.trim() || ADDRESS.test(sample[c].trim());
+  return wanted.map((w) => columns.find((c) => c.toLowerCase() === w && fits(c))).find(Boolean) || "";
 }
 
 /** "{{website}}" → "website"; anything else is free text. */
@@ -302,7 +307,7 @@ export function JobEditor({ spec, name, index, job, sample, onSaved, onCancel, o
   const [inputs, setInputs] = useState<Record<string, string>>(() => {
     const given = (existing?.type === "waterfall" ? (config.inputs as Record<string, string>) : config) || {};
     return Object.fromEntries(allInputs.map((i) => [i, typeof given[i] === "string" ? String(given[i])
-      : existing ? "" : (guessColumn(i, columns) ? `{{${guessColumn(i, columns)}}}` : "")]));
+      : existing ? "" : (guessColumn(i, columns, sample) ? `{{${guessColumn(i, columns, sample)}}}` : "")]));
   });
   const [steps, setSteps] = useState<Step[]>(() => {
     if (existing?.type === "waterfall") {
@@ -458,7 +463,7 @@ export function VerifyEditor({ spec, name, index, sample, onSaved, onCancel, onB
   // The email to check: an earlier email lookup if there is one, else an email header.
   const lastFind = [...earlier].reverse().find((c) => c.type === "waterfall" && String(c.config.job).includes("email"));
   const [colName, setColName] = useState(name || "email_check");
-  const [email, setEmail] = useState(String(config.email || (lastFind ? `{{${lastFind.name}}}` : guessColumn("email", columns) ? `{{${guessColumn("email", columns)}}}` : "")));
+  const [email, setEmail] = useState(String(config.email || (lastFind ? `{{${lastFind.name}}}` : guessColumn("email", columns, sample) ? `{{${guessColumn("email", columns, sample)}}}` : "")));
   const verifiers = ["debounce", ...Object.entries(spec.providers || {}).filter(([, p]) => p.kinds.includes("verify")).map(([n]) => n)];
   const keyed = (v: string) => v === "debounce" ? spec.debounce_key_set : !!spec.providers?.[v]?.key_set;
   const [provider, setProvider] = useState(String(config.provider || verifiers.find(keyed) || "debounce"));

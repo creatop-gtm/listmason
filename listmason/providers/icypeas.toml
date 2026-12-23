@@ -24,7 +24,9 @@ doc = "A work email from a first name, last name, and the company's website or n
 job = "work_email"
 path = "/email-search"
 inputs = ["first_name", "last_name", "company"]
-json = { firstname = "{{first_name}}", lastname = "{{last_name}}", domainOrCompany = "{{company}}" }
+optional = ["domain"]
+clean = { domain = "domain" }
+json = { firstname = "{{first_name}}", lastname = "{{last_name}}", domainOrCompany = "{{domain|company}}" }
 found = "items.0.status"
 found_is = ["FOUND", "DEBITED"]
 value = "items.0.results.emails.0.email"
