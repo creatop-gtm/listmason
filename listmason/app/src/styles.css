@@ -114,6 +114,9 @@ button.tool:hover, .tool[data-popup-open] { background: var(--hover); }
 /* ---------- what is going on ---------- */
 .live { flex: none; display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 0 12px 0 16px; background: #1c1e21; color: #fff; white-space: nowrap; overflow: hidden; }
 .live b { font-weight: 600; }
+.slide { flex: none; display: grid; grid-template-rows: 0fr; transition: grid-template-rows .36s cubic-bezier(.3, .8, .3, 1); }
+.slide.open { grid-template-rows: 1fr; }
+.slide > div { min-height: 0; overflow: hidden; }
 .live .dim { color: #b4b8c0; font-variant-numeric: tabular-nums; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-bar); flex: none; animation: pulse 1.5s infinite; }
 @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgb(143 224 203 / .55); } 100% { box-shadow: 0 0 0 9px rgb(143 224 203 / 0); } }

@@ -339,10 +339,16 @@ class Page(unittest.TestCase):
         self.assertEqual((details.count(), self.on()), (0, [4, 1]))
 
         self.press("Space")
-        details.get_by_role("button", name="Approve").click()
-        self.press("Space")  # closes the details; it does not press Approve once more
+        details.get_by_role("button", name="Approve").click()  # a decision closes the details, and the keys are the table's again
         self.assertEqual((details.count(), self.on()), (0, [4, 1]))
+        self.press("Space")  # opens them again; it does not press Approve once more
+        close.wait_for()
         self.assert_decided(["approve"], slice(4, 5))
+        details.get_by_role("button", name="Approve").click()  # taken back: the details stay
+        self.assert_decided([""], slice(4, 5))
+        self.assertEqual(details.count(), 1)
+        self.press("Space")
+        self.assertEqual((details.count(), self.on()), (0, [4, 1]))
 
         self.drag(5, 6)
         self.page.locator(".chip.pick").get_by_role("button", name="Let go").click()

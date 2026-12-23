@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Tabs } from "@cloudflare/kumo/components/tabs";
 import { Toasty } from "@cloudflare/kumo/components/toast";
 import { TooltipProvider } from "@cloudflare/kumo/components/tooltip";
@@ -48,6 +48,26 @@ function MenuButton({ children, items, icon, name, on, className, width }: { chi
 function readHash() {
   const params = new URLSearchParams(location.hash.slice(1));
   return { folder: params.get("folder") || "", table: params.get("table") || "", run: params.get("run") || "" };
+}
+
+/** What comes and goes above the table slides open and shut, so the rows under it glide instead of jumping. */
+function Slide({ children }: { children: ReactNode }) {
+  const on = !!children;
+  const last = useRef<ReactNode>(null); // what it showed, kept while it closes
+  if (on) last.current = children;
+  const [open, setOpen] = useState(false);
+  const [there, setThere] = useState(on);
+  useEffect(() => {
+    if (on) {
+      setThere(true);
+      let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => setOpen(true)); });
+      return () => cancelAnimationFrame(frame);
+    }
+    setOpen(false);
+    const timer = setTimeout(() => { last.current = null; setThere(false); }, 380);
+    return () => clearTimeout(timer);
+  }, [on]);
+  return on || there ? <div className={cx("slide", open && "open")} inert={!on}><div>{last.current}</div></div> : null;
 }
 
 export function App() {
@@ -775,7 +795,7 @@ export function App() {
         <Button size="sm" icon={PlusIcon} disabled={!spec || isRunning} onClick={addColumn}>Add column</Button>
       </div>}
 
-      {isRunning && <div className="live" role="status">
+      <Slide>{isRunning && <div className="live" role="status">
         <span className="dot" /><b>{job.by === "agent" ? "An agent is running this table" : job.mode === "run" ? "Running all rows" : "Running a sample"}</b>
         {live?.total_cells ? <>
           {live.column && <span className="dim opt">Column {live.columns.findIndex((c) => c.name === live.column) + 1} of {live.columns.length}: {label(live.column)}{live.total_rows ? `, ${(live.column_done?.[live.column] ?? 0).toLocaleString()} of ${live.total_rows.toLocaleString()} rows` : ""}</span>}
@@ -787,7 +807,7 @@ export function App() {
         <span className="sp" />
         {job.by === "agent" && isRun && <Button size="sm" className="dark" onClick={() => setWatching(!watching)}>{watching ? "Back to the last run" : "Watch it"}</Button>}
         <Button size="sm" className="dark" icon={<StopIcon weight="fill" />} disabled={stopping} onClick={stop} title="Finishes the cells in progress and keeps everything done so far">{stopping ? "Stopping" : "Stop"}</Button>
-      </div>}
+      </div>}</Slide>
       {!isRunning && newRun && <div className="banner new"><CheckCircleIcon weight="fill" /><span><b>A new run is ready.</b> {runName(newRun)}, {newRun.rows.toLocaleString()} rows, {runLabel(newRun.id)}</span><Button size="sm" variant="primary" onClick={() => go(where.table, newRun.id)}>Show it</Button><IconButton icon={XIcon} label="Not now" onClick={() => { knownRuns.current.add(newRun.id); setFresh(null); }} /></div>}
       {job?.state === "failed" && <div className="banner bad"><WarningCircleIcon weight="fill" /><span><b>The {job.mode === "run" ? "full run" : "sample"} stopped.</b> {(job.problems || []).join("; ")}</span><IconButton icon={XIcon} label="Dismiss" onClick={() => setJob(null)} /></div>}
       {!isRunning && !newRun && isRun && data.summary.status.startsWith("stopped") && (

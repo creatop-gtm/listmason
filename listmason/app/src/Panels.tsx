@@ -74,6 +74,13 @@ export function CellPanel({ data, selected, live, save, onColumn, onCell, onStep
   useEffect(() => { setNote(row?.note || ""); }, [row?.row, row?.note]);
   useEffect(() => { setText(row?.edited ?? editCell?.value ?? ""); }, [row?.row, row?.edited, editCell?.value]);
 
+  // A decision made with the mouse is the end of this row, so the details close. Taking one back leaves them open.
+  const decide = (decision: "approve" | "reject") => {
+    if (!row) return;
+    const undo = row.decision === decision;
+    save({ row: row.row, decision: undo ? "" : decision });
+    if (!undo) onClose();
+  };
   if (!row || !selected) return <><PanelHead kind={kindOfColumn("input")} title="Nothing picked"><IconButton icon={XIcon} label="Close" onClick={onClose} /></PanelHead><div className="pbody"><p className="hint">Click a cell to see everything about it here. The arrow keys move between cells.</p></div></>;
 
   // A field's column shows its step: the whole cell, with the field picked out.
@@ -127,7 +134,7 @@ export function CellPanel({ data, selected, live, save, onColumn, onCell, onStep
           {blanked && draft && !row.edited && <>
             <Lbl>The draft that was blanked</Lbl>
             <p className="val">{draft}</p>
-            <Button size="sm" className="gap" onClick={() => save({ row: row.row, text: draft, decision: "approve" })}>Use it as written and approve</Button>
+            <Button size="sm" className="gap" onClick={() => { save({ row: row.row, text: draft, decision: "approve" }); onClose(); }}>Use it as written and approve</Button>
           </>}
           <Lbl aside={row.edited ? <Tag tone="plain">Your text</Tag> : null}>The text that will be used</Lbl>
           <TextArea label="The text that will be used" rows={5} value={text} onChange={setText} placeholder="Write your own text" />
@@ -161,8 +168,8 @@ export function CellPanel({ data, selected, live, save, onColumn, onCell, onStep
       </div>
       {!live && editColumn && (
         <div className="pfoot">
-          <Button size="sm" icon={XIcon} className={row.decision === "reject" ? "is-no" : ""} onClick={() => save({ row: row.row, decision: row.decision === "reject" ? "" : "reject" })}>Reject<kbd>R</kbd></Button>
-          <Button size="sm" icon={CheckIcon} className={row.decision === "approve" ? "is-ok" : ""} onClick={() => save({ row: row.row, decision: row.decision === "approve" ? "" : "approve" })}>Approve<kbd>A</kbd></Button>
+          <Button size="sm" icon={XIcon} className={row.decision === "reject" ? "is-no" : ""} onClick={() => decide("reject")}>Reject<kbd>R</kbd></Button>
+          <Button size="sm" icon={CheckIcon} className={row.decision === "approve" ? "is-ok" : ""} onClick={() => decide("approve")}>Approve<kbd>A</kbd></Button>
           <span className="sp" /><span className="muted small">{left ? `${left.toLocaleString()} left` : "All reviewed"}</span>
         </div>
       )}
