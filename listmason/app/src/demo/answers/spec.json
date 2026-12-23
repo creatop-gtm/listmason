@@ -1,7 +1,7 @@
 {
  "table": "plastics-makers",
  "spec_file": "demo-lists/plastics-makers/plastics-makers.toml",
- "spec_hash": "6dd46a12dd09a711",
+ "spec_hash": "c4c69421c47592c5",
  "list": "plastics-makers.csv",
  "list_rows": 16,
  "headers": [
