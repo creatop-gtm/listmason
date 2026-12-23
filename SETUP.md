@@ -38,25 +38,52 @@ python3.11 -m unittest discover -s tests
 
 The tests should all pass. None of them spends money or needs a key.
 
-**Make the app (Mac).** This makes `ListMason.app` in your Applications folder and a `listmason-runs` folder beside the repository, where your tables will live. Pass another folder as the first argument to keep them somewhere else.
+**Make the app.** On a Mac:
 
 ```bash
 scripts/install-app.sh
 ```
 
-Open ListMason from Spotlight. It opens in your default browser at http://127.0.0.1:8765/. Run the script again if you move either folder.
-
-**Make the app (Windows).** This puts ListMason on your Desktop and in the Start menu, and makes the same `listmason-runs` folder beside the repository. It takes another folder as the first argument too.
+On Windows:
 
 ```bash
 py -3.11 scripts/install-app-windows.py
 ```
 
-Double-click ListMason to open it. No terminal window stays open. Run the script again if you move either folder.
+Both make a `listmason-runs` folder beside the repository, where your tables will live. Pass another folder as the first argument to keep them somewhere else. How to open it, and what to click the first time, is in [ListMason as an app](#listmason-as-an-app).
 
 **On Linux, or without an icon:** make the `listmason-runs` folder yourself, then `python3.11 -m listmason app ../listmason-runs` does the same thing. It keeps running after you close the terminal, until you restart the computer.
 
 **Optional:** sites that only render with JavaScript are read in a headless browser if Playwright is installed: `python3.11 -m pip install playwright && python3.11 -m playwright install chromium`. Without it those rows come back empty, and `web = "fallback"` on an `ai` column covers most of them anyway.
+
+## ListMason as an app
+
+With its icon, ListMason opens like any other app, with no terminal and no agent. The icon only starts the code in the repository's folder, so it never holds an old version.
+
+| | Where the icon is | How to open it |
+|---|---|---|
+| **Mac** | `ListMason.app` in Applications, or in `~/Applications` if that one cannot be written to | Type "ListMason" in Spotlight or Raycast. To keep it in the Dock, drag it there from Applications |
+| **Windows** | The Desktop and the Start menu | Double-click it, or type "ListMason" in the Start menu. No terminal window stays open |
+
+It opens in your default browser, at http://127.0.0.1:8765/.
+
+**The first time on a Mac, click Allow.** If ListMason is in your Desktop, Documents, or Downloads folder, the Mac asks whether it may use that folder. It cannot start without it. Only a person can answer, so an agent says this before it opens the app.
+
+**Run the script again** when the repository or the tables folder has moved, or when an update says to. The Mac may then ask once more. An older `ListMason.app` that the script made in the Mac's other Applications folder goes to the Trash on its own.
+
+**Nothing happens when you open it on a Mac?** Look at the last line of `~/.listmason/launcher.log`:
+
+- `No module named listmason` usually means the Mac is keeping it out of its folder, after a "Don't Allow". Open System Settings, Privacy & Security, Files and Folders, ListMason, and switch the folder on. If it still does not start, run the line below, open ListMason, and click Allow. It is for a repository on the Desktop: write `SystemPolicyDocumentsFolder` or `SystemPolicyDownloadsFolder` for the other two.
+
+```bash
+tccutil reset SystemPolicyDesktopFolder dev.listmason.app
+```
+
+- `started`, `reused`, or `restarted` means it is running: open http://127.0.0.1:8765/.
+
+**An app made with 0.1.0 beta 1 or earlier** has no name of its own there, so it cannot be switched back on. Run `scripts/install-app.sh` once more, open ListMason, and click Allow.
+
+**Nothing happens on Windows?** Start it in a terminal, in the repository's folder, and read what it says: `py -3.11 -m listmason app ../listmason-runs`.
 
 ## Your first table
 
@@ -127,7 +154,7 @@ Run these and report each as passed or not. Fix what you can, and name what need
 5. `python3.11 -m listmason tables --root ../listmason-runs` lists the tables (none, on a fresh start).
 6. On a Mac or Windows, ListMason opens from its icon and shows the tables.
 
-**Then open ListMason for the person,** so they see it working before you stop: `open -a ListMason` on a Mac, or `py -3.11 -m listmason app ../listmason-runs` on Windows. On Linux, `python3.11 -m listmason app ../listmason-runs`. If you put the icon somewhere else, open that one.
+**Then open ListMason for the person,** so they see it working before you stop. On a Mac, tell them first that it may ask about a folder, and to click Allow. The command is `open -a ListMason` on a Mac, or `py -3.11 -m listmason app ../listmason-runs` on Windows. On Linux, `python3.11 -m listmason app ../listmason-runs`. If you put the icon somewhere else, open that one.
 
 And tell them, in your own words: where the icon is and that they can open ListMason from it without you, that the update notice is behind the version number at the bottom right of the app, and that "update ListMason" is all they need to say to you when there is a new version.
 

@@ -48,7 +48,7 @@ Setup puts a ListMason icon on your computer, so you never need a terminal or yo
 | **Mac** | Spotlight, or your Applications folder |
 | **Windows** | Your Desktop, or the Start menu |
 
-It opens in your browser. Close the tab whenever you like, and click the icon to come back. After a restart, click the icon again. No icon? Tell your agent: "add the ListMason icon, following SETUP.md".
+It opens in your browser. Close the tab whenever you like, and click the icon to come back. After a restart, click the icon again. No icon? Tell your agent: "add the ListMason icon, following SETUP.md". The first time on a Mac, click Allow when it asks about its folder. If nothing opens, see [ListMason as an app](SETUP.md#listmason-as-an-app).
 
 ## Keep it up to date
 
