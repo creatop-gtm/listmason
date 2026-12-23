@@ -1,5 +1,5 @@
-// The app with a line above it that says it is a demo, and the message a switched-off button opens.
-import { useEffect, useState } from "react";
+// The app with a line above it that says it is a demo, a thank you after the first run, and the message a switched-off button opens.
+import { useEffect, useState, type ReactNode } from "react";
 import { App } from "../App";
 import { Button, Dialog } from "../ui";
 
@@ -12,21 +12,29 @@ const Site = ({ children }: { children: string }) => <a className="demo-install"
 const Install = ({ children }: { children: string }) => <a className="demo-install" href={GITHUB} target="_blank" rel="noopener"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d={MARK} /></svg>{children}</a>;
 
 export function Demo() {
-  const [off, setOff] = useState(false);
+  const [note, setNote] = useState<"off" | "ran" | null>(null);
   useEffect(() => {
-    const show = () => setOff(true);
-    window.addEventListener("listmason:off", show);
-    return () => window.removeEventListener("listmason:off", show);
+    const off = () => setNote("off");
+    // The filled table is seen first, and a window somebody has open is never covered. Once a visit.
+    let timer = 0;
+    const thank = () => { timer = window.setTimeout(() => (document.querySelector("[role=dialog]") ? thank() : setNote("ran")), 2500); };
+    window.addEventListener("listmason:off", off);
+    window.addEventListener("listmason:ran", thank, { once: true });
+    return () => { clearTimeout(timer); window.removeEventListener("listmason:off", off); window.removeEventListener("listmason:ran", thank); };
   }, []);
+  const close = () => setNote(null);
+  const message = (title: string, text: ReactNode) => <Dialog title={title} onClose={close}>
+    <p>{text}</p>
+    <p className="hint">It is free and open source, and it runs on your own computer.</p>
+    <div className="dfoot"><Button size="sm" onClick={close}>Keep looking</Button>{OUT ? <Site>See what it does</Site> : <Install>Install ListMason</Install>}</div>
+  </Dialog>;
+  const own = OUT ? `ListMason is out on ${OUT}, and then you can run it on your own list.` : "Install ListMason to run it on your own list.";
   return (
     <div className="demo">
-      <div className="demo-bar" role="note"><b>Demo with made-up data</b><span>Approve, reject, and rewrite anything. A reload starts it again.</span><Site>{OUT ? `Out ${OUT}` : "See what it does"}</Site></div>
+      <div className="demo-bar" role="note"><b>Demo with made-up data</b><span>Run it, approve, reject, and rewrite anything. Nothing is spent, and a reload starts it again.</span><Site>{OUT ? `Out ${OUT}` : "See what it does"}</Site></div>
       <App />
-      {off && <Dialog title="Switched off in the demo" onClose={() => setOff(false)}>
-        <p>In the demo this is switched off. {OUT ? `ListMason is out on ${OUT}, and then you can run it on your own list.` : "Install ListMason to run it on your own list."}</p>
-        <p className="hint">It is free and open source, and it runs on your own computer.</p>
-        <div className="dfoot"><Button size="sm" onClick={() => setOff(false)}>Keep looking</Button>{OUT ? <Site>See what it does</Site> : <Install>Install ListMason</Install>}</div>
-      </Dialog>}
+      {note === "ran" && message("Thanks for trying a run", <>And for checking out ListMason. This one played back saved answers for made-up companies. {own}</>)}
+      {note === "off" && message("Switched off in the demo", <>This part needs your own copy. {own}</>)}
     </div>
   );
 }

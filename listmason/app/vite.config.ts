@@ -9,6 +9,13 @@ const demo = (): Plugin => ({
   enforce: "pre",
   resolveId: (source, importer) =>
     source === "./api" && importer && !importer.includes("/src/demo/") ? fileURLToPath(new URL("./src/demo/api.ts", import.meta.url)) : null,
+  // The app asks about a full run every two seconds, which is right for thousands of rows. The demo has 16, and is there to be watched.
+  transform(code, id) {
+    if (!id.endsWith("/src/App.tsx")) return null;
+    const slow = "fullRun ? 2000 : 800";
+    if (!code.includes(slow)) this.error("The demo looks for the live timer in App.tsx, and it has changed");
+    return { code: code.replace(slow, "350"), map: null };
+  },
   transformIndexHtml: { order: "pre", handler: (html) => html.replace("/src/main.tsx", "/src/demo/main.tsx")
     .replace("<title>ListMason</title>", '<title>ListMason demo</title>\n    <meta name="description" content="ListMason in your browser, with made-up data. Nothing to install and no account." />\n    <link rel="canonical" href="https://demo.listmason.dev/" />\n    <meta property="og:type" content="website" />\n    <meta property="og:site_name" content="ListMason" />\n    <meta property="og:url" content="https://demo.listmason.dev/" />\n    <meta property="og:title" content="Try ListMason in your browser" />\n    <meta property="og:description" content="The real app, with made-up data. Nothing to install and no account." />\n    <meta property="og:image" content="https://listmason.dev/share.png" />\n    <meta property="og:image:width" content="1200" />\n    <meta property="og:image:height" content="630" />\n    <meta name="twitter:card" content="summary_large_image" />') },
 });

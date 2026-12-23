@@ -1,6 +1,7 @@
 // The browser demo's stand-in for ../api: the same calls, answered from JSON files saved from a real
-// run on a made-up list (demo/web/capture.py). Nothing here goes over the network. Reviews are kept in
-// memory, so a reload starts again. vite.config.ts swaps this in when DEMO=1.
+// run on a made-up list (demo/web/capture.py). Nothing here goes over the network. A run plays the saved
+// answers back, cell by cell, and spends nothing. Reviews and runs are kept in memory, so a reload starts
+// again. vite.config.ts swaps this in when DEMO=1.
 import type * as Real from "../api";
 import workspaceFile from "./answers/workspace.json";
 import specFile from "./answers/spec.json";
@@ -25,9 +26,118 @@ const runOf = (run: string) => runs[run] ?? runs[workspace.tables[0].runs[0].id]
 export const getWorkspace: typeof Real.getWorkspace = async () => copy(workspace);
 export const getRun: typeof Real.getRun = async (_table, run) => copy(runOf(run));
 export const getSpec: typeof Real.getSpec = async () => copy(specFile);
-export const getJob: typeof Real.getJob = async () => ({ job: null });
-export const getWatch: typeof Real.getWatch = async () => ({ running: [], stamp: "demo" });
-export const getLive: typeof Real.getLive = async () => ({ columns: [], rows: [], done: true, cells_done: 0, cost: 0 });
+
+// ---------------------------------------------------------------------------
+// A run, played back from the saved one
+// ---------------------------------------------------------------------------
+
+type Mode = "sample" | "run";
+/** One cell of the run being played: when it lands, in milliseconds from the start. */
+interface Beat { row: number; column: string; cell: Real.Cell; at: number }
+interface Play { mode: Mode; picked: boolean; started: number; ends: number; rows: number[]; beats: Beat[]; stopped: number; run: string }
+
+const saved = copy<Record<string, Real.RunData>>(runsFile);
+const savedOf = (mode: Mode) => Object.values(saved).find((r) => r.summary.mode === mode)!;
+const whole = savedOf("run");
+const headers = whole.inputs;
+const cellKey = (row: number, column: string) => `${row}:${column}`;
+const sampled = savedOf("sample").rows.flatMap((r) => Object.keys(r.cells).map((c) => cellKey(r.row, c)));
+/** The cells a full run does not pay for again: the sample's, and those a stopped run finished. A finished run is forgotten, so the next one has something to show. */
+let remembered = new Set(sampled);
+let play: Play | null = null;
+let goOn = ""; // the sample a go was given on
+let cap = fullFile.max_usd;
+
+const elapsed = (p: Play) => (p.stopped || Date.now()) - p.started;
+const landed = (p: Play) => p.beats.filter((b) => b.at <= elapsed(p));
+const over = (p: Play) => p.stopped > 0 || elapsed(p) >= p.ends;
+
+const jobOf = (p: Play): Real.Job => ({ state: p.run ? "done" : "running", by: "app", mode: p.mode, started: p.started / 1000, seconds: Math.round(elapsed(p) / 1000),
+  ...(p.run && { run: p.run, status: runs[p.run].summary.status, cost: runs[p.run].summary.cost_usd }) });
+
+/** Column by column, as the real run goes. A remembered or a skipped cell takes no time. */
+function start(mode: Mode, rows: number[], picked: boolean, fromMemory: (row: number, column: string) => boolean): { job: Real.Job } {
+  if (play && !play.run) throw new Error("This table is running already");
+  const beats = whole.steps.flatMap(({ name }) => whole.rows.filter((r) => rows.includes(r.row)).map((r): Beat & { slow: boolean } => {
+    const cell = r.cells[name], cached = cell.status === "ok" && fromMemory(r.row, name);
+    return { row: r.row, column: name, cell: cached ? { ...cell, cached, cost: 0 } : cell, at: 0, slow: !cached && cell.status !== "skipped" };
+  }));
+  const slow = beats.filter((b) => b.slow).length;
+  const each = Math.min(14_000, Math.max(1_500, slow * 260)) / Math.max(1, slow);
+  let at = 500;
+  for (const b of beats) { if (b.slow) at += each; b.at = at; }
+  play = { mode, picked, started: Date.now(), ends: at + 300, rows, beats, stopped: 0, run: "" };
+  return { job: jobOf(play) };
+}
+
+/** The played cells as a run of its own, at the top of the table's list of runs. */
+function finish(p: Play) {
+  const now = new Date(p.started), two = (n: number) => String(n).padStart(2, "0");
+  p.run = `${now.getFullYear()}${two(now.getMonth() + 1)}${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}-${p.mode}`;
+  const done = new Map(landed(p).map((b) => [cellKey(b.row, b.column), b.cell]));
+  const data = copy<Real.RunData>(whole);
+  data.run = p.run;
+  data.rows = data.rows.filter((r) => p.rows.includes(r.row)).map((r) => {
+    for (const { name } of data.steps) {
+      const cell = done.get(cellKey(r.row, name));
+      if (cell) { r.cells[name] = copy(cell); continue; }
+      r.cells[name] = { ...r.cells[name], value: "", fields: {}, status: "not_run", error: "", source: "", cost: 0, cached: false, ms: null, chars: null, tried: null };
+      for (const out of data.outputs) if (out === name || out.startsWith(`${name}_`)) r.inputs[out] = "";
+    }
+    return { ...r, decision: "", note: "", edited: null };
+  });
+  for (const step of data.steps) {
+    const cells = data.rows.map((r) => r.cells[step.name]);
+    const count = (status: string) => cells.filter((c) => c.status === status).length;
+    step.stats = { ...step.stats, ok: count("ok"), empty: count("empty"), skipped: count("skipped"), error: count("error"), not_run: count("not_run"),
+      cached: cells.filter((c) => c.cached).length, fill_rate: count("ok") / cells.length, cost_usd: cells.reduce((sum, c) => sum + c.cost, 0),
+      flags: (step.stats.flags ?? []).map(({ flag }) => ({ flag, count: cells.filter((c) => (c.fields.flags ?? "").includes(flag)).length })).filter((f) => f.count) };
+  }
+  const cost = data.steps.reduce((sum, s) => sum + (s.stats.cost_usd ?? 0), 0);
+  const status = p.stopped ? "stopped" : "complete";
+  data.summary = { ...savedOf(p.mode).summary, status, started: now.toISOString(), rows_processed: data.rows.length, cost_usd: cost, max_usd: cap };
+  runs[p.run] = data;
+  const table = workspace.tables[0];
+  table.runs.unshift({ id: p.run, mode: p.mode, status, started: data.summary.started, rows: data.rows.length, rows_in_list: data.summary.rows_in_list,
+    cost_usd: cost, list: data.list, reviewed: false, picked: p.picked });
+  table.latest = data.summary.started;
+  if (p.mode === "run") remembered = new Set(p.stopped ? [...remembered, ...done.keys()] : sampled);
+  // Demo.tsx says thank you after a run that was left to finish.
+  if (!p.stopped) window.dispatchEvent(new Event("listmason:ran"));
+}
+
+export const startSample: typeof Real.startSample = async () => start("sample", savedOf("sample").rows.map((r) => r.row), false, () => false);
+export const rerunCells: typeof Real.rerunCells = async (_table, rows, columns) => start("sample", rows, true, (_row, column) => !columns.includes(column));
+export const startFull: typeof Real.startFull = async (_table, body) => {
+  if (body.go) goOn = latestSample().id;
+  if (body.max_usd) cap = body.max_usd;
+  return start("run", whole.rows.map((r) => r.row), false, (row, column) => remembered.has(cellKey(row, column)));
+};
+export const stopRun: typeof Real.stopRun = async () => {
+  if (!play || play.run) throw new Error("Nothing is running on this table");
+  if (!over(play)) play.stopped = Date.now();
+  return { job: jobOf(play) };
+};
+export const getJob: typeof Real.getJob = async () => {
+  if (play && !play.run && over(play)) finish(play);
+  return { job: play && jobOf(play) };
+};
+export const getWatch: typeof Real.getWatch = async () => ({ running: play && !play.run ? [whole.table] : [], stamp: "demo" });
+export const getLive: typeof Real.getLive = async () => {
+  if (!play) return { columns: [], rows: [], done: true, cells_done: 0, cost: 0 };
+  const { rows, beats, run } = play, done = landed(play);
+  const columns = whole.steps.map(({ name, type }) => ({ name, type }));
+  return {
+    columns, done: !!run, cells_done: done.length, total_cells: beats.length, total_rows: rows.length, max_usd: cap,
+    cost: done.reduce((sum, b) => sum + b.cell.cost, 0),
+    column: done.length ? done[done.length - 1].column : columns[0].name,
+    column_done: Object.fromEntries(columns.map((c) => [c.name, done.filter((b) => b.column === c.name).length])),
+    rows: whole.rows.filter((r) => rows.includes(r.row)).map((r) => ({
+      row: r.row, inputs: Object.fromEntries(headers.map((h) => [h, r.inputs[h]])),
+      cells: Object.fromEntries(done.filter((b) => b.row === r.row).map((b) => [b.column, copy<Real.Cell>(b.cell)])),
+    })),
+  };
+};
 
 const plain = (text: string) => text.split(/\s+/).filter(Boolean).join(" ");
 
@@ -75,14 +185,13 @@ export const downloadUrl: typeof Real.downloadUrl = (table, run, columns, filled
   return url;
 };
 
+const latestSample = () => workspace.tables[0].runs.find((r) => r.mode === "sample" && !r.picked && r.status === "complete")!;
+
 export const getFull: typeof Real.getFull = async () => {
-  const plan = copy<Real.FullPlan>(fullFile);
-  const sample = plan.sample && runs[plan.sample.run];
-  if (plan.sample && sample) {
-    plan.sample.approved = sample.rows.filter((r) => r.decision === "approve").length;
-    plan.sample.rejected = sample.rows.filter((r) => r.decision === "reject").length;
-  }
-  return plan;
+  const { id, rows, cost_usd, started } = latestSample();
+  const count = (d: string) => runs[id].rows.filter((r) => r.decision === d).length;
+  return { ...copy<Real.FullPlan>(fullFile), max_usd: cap, verdict: goOn === id ? "go" : null,
+    sample: { run: id, rows, cost_usd, started, approved: count("approve"), rejected: count("reject") } };
 };
 
 /** The send window opens on a made-up account and counts the rows as they are reviewed; its button is off. */
@@ -107,12 +216,8 @@ export const sendPlan: typeof Real.sendPlan = async (_table, body) => {
 export const getUpdates: typeof Real.getUpdates = async () => ({ version: "0.1.0b1", on: false, failed: false, newer: "", url: "", welcome: false });
 export const setWelcomed: typeof Real.setWelcomed = refuse;
 export const switchUpdates: typeof Real.switchUpdates = refuse;
-export const startSample: typeof Real.startSample = hush;
-export const rerunCells: typeof Real.rerunCells = hush;
-export const stopRun: typeof Real.stopRun = hush;
 export const revealTable: typeof Real.revealTable = hush;
 export const setDedupe: typeof Real.setDedupe = hush;
-export const startFull: typeof Real.startFull = refuse;
 export const sendRows: typeof Real.sendRows = refuse;
 export const saveKey: typeof Real.saveKey = refuse;
 export const createTable: typeof Real.createTable = refuse;

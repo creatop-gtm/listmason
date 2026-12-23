@@ -6,6 +6,8 @@
 .demo-install { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 12px; border-radius: 7px; background: var(--main); color: #fff; font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; }
 .demo-install:hover { background: var(--main-hover); }
 .demo-install svg { width: 16px; height: 16px; }
+/* In a window's foot it is a button, not one of the app's text links. */
+.dfoot .demo-install { margin-right: 0; height: 26px; color: #fff; }
 .demo-bar .demo-install { margin-left: auto; background: var(--accent-bar); color: #071e1c; }
 .demo-bar .demo-install:hover { background: #fff; }
 @media (max-width: 640px) { .demo-bar > span { display: none; } }
