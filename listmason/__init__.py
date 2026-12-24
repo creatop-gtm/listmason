@@ -1,3 +1,3 @@
 """ListMason: headless, agent-native table enrichment."""
 
-__version__ = "0.1.0b1"
+__version__ = "0.1.0b2"

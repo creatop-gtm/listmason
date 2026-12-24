@@ -213,7 +213,7 @@ export const sendPlan: typeof Real.sendPlan = async (_table, body) => {
   return { ...plan, rows: withEmail.length, without_email: rows.length - withEmail.length };
 };
 
-export const getUpdates: typeof Real.getUpdates = async () => ({ version: "0.1.0b1", on: false, failed: false, newer: "", url: "", welcome: false });
+export const getUpdates: typeof Real.getUpdates = async () => ({ version: "0.1.0b2", on: false, failed: false, newer: "", url: "", welcome: false });
 export const setWelcomed: typeof Real.setWelcomed = refuse;
 export const switchUpdates: typeof Real.switchUpdates = refuse;
 export const revealTable: typeof Real.revealTable = hush;
