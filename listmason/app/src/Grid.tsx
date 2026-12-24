@@ -327,9 +327,9 @@ export function Grid(props: {
       {
         key: NUM, name: "", width: 48, frozen: true, resizable: false,
         renderCell: ({ row }) => (
-          <span className="rn grip" title={`Click to select this row, ${ADD_KEY}+click to select several, drag to move it`}
+          <span className={cx("rn grip", !live && row.decision && "decided")} title={`${live || !row.decision ? "" : `Row ${row.row}, ${row.decision === "approve" ? "approved" : "rejected"}. `}Click to select this row, ${ADD_KEY}+click to select several, drag to move it`}
             onPointerDown={(e) => { if (e.button === 0 && !isRightClick(e)) { e.preventDefault(); e.stopPropagation(); startRowDrag(row.row, e.clientX, e.clientY, e.shiftKey, addsOne(e)); } }}>
-            <DotsSixVerticalIcon weight="bold" /><b>{row.row}</b>
+            {!live && row.decision ? (row.decision === "approve" ? <CheckIcon weight="bold" /> : <XIcon weight="bold" />) : <DotsSixVerticalIcon weight="bold" />}<b>{row.row}</b>
           </span>
         ),
         renderSummaryCell: () => null,
@@ -431,10 +431,12 @@ export function Grid(props: {
         const key = String(c.key);
         const movable = key !== NUM && key !== ADD;
         const place = across.indexOf(key);
+        // A decision colours the row number and the column beside it, whichever that is: both stay in view with the details open.
+        const says = (row: Row) => (key !== ADD && place < 2 && !live && row.decision ? `said-${row.decision}` : "");
         const edge = colsInRange.has(key) ? cx("inrange", !colsInRange.has(across[place - 1]) && "first", !colsInRange.has(across[place + 1]) && "last") : "";
         return { ...c, draggable: movable, frozen: fixed(key),
           // Each block is framed on all four sides: its first and last rows carry the top and bottom lines.
-          cellClass: movable && edge ? (row: Row) => (inRange.has(row.row) ? cx(edge, tops.has(row.row) && "edge-top", bottoms.has(row.row) && "edge-bottom") : undefined) : undefined };
+          cellClass: (row: Row) => cx(says(row), movable && edge && inRange.has(row.row) && cx(edge, tops.has(row.row) && "edge-top", bottoms.has(row.row) && "edge-bottom")) || undefined };
       });
   }, [data, first, rest, n, counts, column, onHeaderMenu, hidden, pinned, sort, order, live, inRange, colsInRange, tops, bottoms, fieldsOpen, stepFields, editable, onToggleFields, onEditColumn, onAdd, answers]);
   keysRef.current = [...columns.filter((c) => c.frozen), ...columns.filter((c) => !c.frozen)].map((c) => String(c.key));

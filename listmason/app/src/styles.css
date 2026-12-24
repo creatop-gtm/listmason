@@ -221,6 +221,15 @@ button.tool:hover, .tool[data-popup-open] { background: var(--hover); }
 .grid .rdg-row.onrow { --rdg-background-color: var(--accent-soft); --rdg-row-hover-background-color: var(--accent-soft); }
 .grid .rdg-row.onrow .rdg-cell { background: var(--accent-soft); }
 .rejected .t, .rejected .nm, .rejected .dom { color: #a6abb3; }
+/* A decided row: its number becomes a mark, and it and the first column take a pale green or red. Pointing at the mark brings the number back. */
+.grid .rdg-row .rdg-cell.said-approve { --said: var(--ok); background: var(--ok-bg); }
+.grid .rdg-row .rdg-cell.said-reject { --said: var(--bad); background: var(--bad-bg); }
+.grid .rdg-row .said-reject :is(.t, .nm, .dom) { color: var(--mut); }
+.rn.decided { color: var(--said); }
+.rn.decided svg, .rdg-row:hover .rn.decided svg { display: block; }
+.rn.decided b, .rdg-row:hover .rn.decided b { display: none; }
+.rdg-row .rn.decided:hover svg { display: none; }
+.rdg-row .rn.decided:hover b { display: block; }
 /* The picked block, framed on all four sides. The lines are painted under the cell borders too, so they run unbroken. */
 .grid .rdg-row .rdg-cell.inrange, .grid .rdg-row.onrow .rdg-cell.inrange { outline: none; border-color: transparent; --t: transparent; --b: transparent; --l: transparent; --r: transparent;
   background: linear-gradient(var(--l) 0 0) left / 2px 100%, linear-gradient(var(--r) 0 0) right / 2px 100%, linear-gradient(var(--t) 0 0) top / 100% 2px, linear-gradient(var(--b) 0 0) bottom / 100% 2px,

@@ -337,6 +337,39 @@ class Page(unittest.TestCase):
             self.assertNotRegex(said, "(?i)plan|credits|from ")
             self.assertRegex(hover, "^From .+, (free|monthly plan|uses credits|.+a find)$")
 
+    def test_a_decision_shows_beside_the_row_with_the_details_open(self):
+        def said(word):
+            """The cells in that colour, as (row, column), both counted from 1 on screen with the number as column 0."""
+            return self.page.locator(f"[role=gridcell].said-{word}").evaluate_all(
+                "(all) => all.map((c) => [Number(c.closest('[role=row]').getAttribute('aria-rowindex')) - 1, Number(c.getAttribute('aria-colindex')) - 1])")
+        number, more = self.page.locator(".rn"), ["ControlOrMeta"]
+        self.cell(7).click()
+        self.page.locator(".panel").wait_for()
+        number.nth(0).click(modifiers=more)
+        number.nth(2).click(modifiers=more)
+        self.press("a")
+        self.page.get_by_text("2 rows approved").first.wait_for()
+        self.page.locator(".panel").wait_for()
+        self.assertEqual(said("approve"), [[1, 0], [1, 1], [3, 0], [3, 1]])
+        number.nth(1).click()
+        self.press("r")
+        self.page.get_by_text("1 row rejected").first.wait_for()
+        self.assertEqual(said("reject"), [[2, 0], [2, 1]])
+        # The mark stands where the number was, and pointing at it brings the number back.
+        self.page.mouse.move(700, 700)
+        self.assertEqual((number.nth(0).locator("svg").is_visible(), number.nth(0).locator("b").is_visible()), (True, False))
+        number.nth(0).hover()
+        self.assertEqual((number.nth(0).locator("svg").is_visible(), number.nth(0).locator("b").is_visible()), (False, True))
+        # Another column first: the colour goes to that one.
+        self.page.locator(".hcell").nth(0).click()
+        self.page.locator(".menu").get_by_text("Hide").click()
+        self.page.locator(".hcell", has_text="Company").wait_for(state="detached")
+        self.assertEqual(said("reject"), [[2, 0], [2, 1]])
+        self.page.get_by_role("gridcell", name="Maker 7", exact=True).click()
+        self.press("ControlOrMeta+a", "c")
+        self.page.locator(".said-approve").first.wait_for(state="detached")
+        self.assertEqual(said("reject"), [])
+
     def test_a_headings_menu_is_short_and_sorts_and_filters_by_that_column(self):
         def choices():
             return self.page.locator(".menu").first.get_by_role("menuitem").all_inner_texts()
