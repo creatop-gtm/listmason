@@ -370,6 +370,31 @@ class Page(unittest.TestCase):
         self.page.locator(".said-approve").first.wait_for(state="detached")
         self.assertEqual(said("reject"), [])
 
+    def test_p_pins_the_column_of_the_cell_and_goes_with_it(self):
+        headings = lambda: [h.strip() for h in self.page.locator(".hcell .htext").all_inner_texts()]
+        frozen = lambda: self.page.locator(".hcell:has(.pinmark) .htext").all_inner_texts()
+        cell = self.page.get_by_role("gridcell", name="Maker 3", exact=True)
+        cell.click()
+        self.press("Escape")  # the details close, the keyboard stays
+        self.assertEqual((headings(), frozen()), (["Company", "Clean", "Your review"], ["Company"]))
+        self.press("ArrowRight", "p")
+        self.page.get_by_text("Pinned Your review").first.wait_for()
+        self.assertEqual((headings(), frozen()), (["Company", "Your review", "Clean"], ["Company", "Your review"]))
+        self.assertEqual(self.on(), [3, 1])  # still in that column, in its new place
+        self.press("p")
+        self.page.get_by_text("Unpinned Your review").first.wait_for()
+        self.assertEqual((headings(), frozen(), self.on()), (["Company", "Clean", "Your review"], ["Company"], [3, 2]))
+        self.press("ArrowLeft", "ArrowLeft", "p", "Shift+P")
+        self.assertEqual((frozen(), self.on()), ([], [3, 0]))
+        # With the details open it works too, and a P typed into a note is only a letter.
+        self.press("ArrowRight", "Space")
+        self.page.locator(".panel").wait_for()
+        self.press("p")
+        self.assertEqual(frozen(), ["Clean"])
+        self.page.locator(".panel textarea").first.click()
+        self.press("p")
+        self.assertEqual(frozen(), ["Clean"])
+
     def test_a_headings_menu_is_short_and_sorts_and_filters_by_that_column(self):
         def choices():
             return self.page.locator(".menu").first.get_by_role("menuitem").all_inner_texts()
@@ -379,7 +404,7 @@ class Page(unittest.TestCase):
         menu = self.page.get_by_role("menu", name="Clean")
         menu.wait_for()
         self.assertEqual(choices(), ["Edit column", "Rename", "Insert left", "Insert right", "Filter by this column", "Sort by this column",
-                                     "Copy every value", "Pin to the left", "Hide", "Delete column"])
+                                     "Copy every value", "Pin to the left\nP", "Hide", "Delete column"])
         self.assertTrue(menu.evaluate("m => [m, ...m.querySelectorAll('*')].every(e => e.scrollHeight <= e.clientHeight + 1 || getComputedStyle(e).overflowY === 'visible')"))
         menu.get_by_text("Sort by this column").click()
         self.page.get_by_text("Z to A").click()

@@ -111,7 +111,7 @@ export function App() {
   // move the table under the mouse, and the wrong rows would be picked.
   const [held, setHeld] = useState(false);
   const barShown = useRef(false);
-  const grid = useRef<GridApi>({ pickColumn: () => {}, focus: () => false, start: () => {} });
+  const grid = useRef<GridApi>({ pickColumn: () => {}, focus: () => false, start: () => {}, follow: () => {} });
   const [menu, setMenu] = useState<MenuState | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
   const [spec, setSpec] = useState<SpecData | null>(null);
@@ -273,6 +273,7 @@ export function App() {
     try { localStorage.setItem(`listmason:view:${where.table}`, JSON.stringify({ hidden: h, pinned: p, order: o, fields: f })); } catch { /* private window */ }
   };
   // A step's fields shown as columns, or folded back into the step.
+  const togglePin = (key: string) => keepView(hidden, pinned.includes(key) ? pinned.filter((k) => k !== key) : [...pinned, key]);
   const toggleFields = (step: string) => keepView(hidden, pinned, order, fieldsOpen.includes(step) ? fieldsOpen.filter((s) => s !== step) : [...fieldsOpen, step]);
   // A row order dragged by hand is remembered per run.
   useEffect(() => {
@@ -431,7 +432,7 @@ export function App() {
       { label: "Sort by this column", icon: ArrowsDownUpIcon, items: sortItems(key) },
       "divider",
       { label: "Copy every value", icon: CopyIcon, onClick: () => { copy(viewRows.map((r) => keyOf(data, r, key)).join("\n")); flash(`Copied ${viewRows.length} values`); } },
-      { label: isPinned ? "Unpin" : "Pin to the left", icon: isPinned ? PushPinSlashIcon : PushPinIcon, onClick: () => keepView(hidden, isPinned ? pinned.filter((k) => k !== key) : [...pinned, key]) },
+      { label: isPinned ? "Unpin" : "Pin to the left", icon: isPinned ? PushPinSlashIcon : PushPinIcon, keys: "P", onClick: () => togglePin(key) },
       { label: "Hide", icon: EyeSlashIcon, onClick: () => keepView([...hidden, key], pinned.filter((k) => k !== key)) });
     const header = key.startsWith("in:") ? key.slice(3) : "";
     if (spec && header && spec.headers.includes(header)) {
@@ -655,6 +656,13 @@ export function App() {
         e.preventDefault();
         if (word) decide(word);
         else { const row = data.rows.find((r) => r.row === selected.row); if (row?.decision) decideOne(row, ""); }
+      }
+      // P pins the column the keyboard is in, or lets go of it.
+      else if (key === "p" && !e.shiftKey && !onLive && data && selected && !hidden.includes(selected.col) && (el?.closest?.("[role=gridcell]") || (panelOpen && tab === "cell"))) {
+        e.preventDefault();
+        flash(`${pinned.includes(selected.col) ? "Unpinned" : "Pinned"} ${columnName(data, selected.col)}`);
+        grid.current.follow();
+        togglePin(selected.col);
       }
       else if (panelOpen && selected && !el?.closest?.("[role=grid]") && (key === "arrowdown" || key === "arrowup")) { e.preventDefault(); step(key === "arrowdown" ? 1 : -1); }
       else if (key === "escape" && panelOpen && !range) setPanelOpen(false);

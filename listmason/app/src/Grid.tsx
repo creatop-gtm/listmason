@@ -15,6 +15,8 @@ export type GridApi = {
   focus: () => boolean;
   /** Puts the keyboard on the first cell. */
   start: () => void;
+  /** The column the keyboard is in is about to move: go with it. */
+  follow: () => void;
 };
 
 export function Grid(props: {
@@ -199,6 +201,7 @@ export function Grid(props: {
       cell.focus({ preventScroll: true });
       return true;
     },
+    follow: () => { following.current = true; },
     start: () => { const keys = dataKeys(); if (keys.length && rowsRef.current.length) standOn({ row: rowsRef.current[0].row, col: keys[0] }); },
   };
 
@@ -440,6 +443,15 @@ export function Grid(props: {
       });
   }, [data, first, rest, n, counts, column, onHeaderMenu, hidden, pinned, sort, order, live, inRange, colsInRange, tops, bottoms, fieldsOpen, stepFields, editable, onToggleFields, onEditColumn, onAdd, answers]);
   keysRef.current = [...columns.filter((c) => c.frozen), ...columns.filter((c) => !c.frozen)].map((c) => String(c.key));
+
+  // A column pinned or unpinned with P takes the keyboard along, so P again puts it back.
+  const following = useRef(false);
+  useEffect(() => {
+    if (!following.current) return;
+    following.current = false;
+    const at = standing.current && placeOf(standing.current);
+    if (at && at.rowIdx >= 0 && at.idx >= 0) handle.current?.setActivePosition(at, { shouldFocus: true });
+  }, [pinned]);
 
   // Moving on from the panel or with A and R brings the next cell into view.
   const shownKey = selected ? `${selected.row}:${selected.col}` : "";
