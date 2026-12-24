@@ -15,13 +15,13 @@
 <a href="#open-it"><img alt="Runs on Mac, Windows, and Linux" src="https://img.shields.io/badge/runs_on-Mac%2C_Windows%2C_and_Linux-0C4B46?labelColor=2B2F33"></a>
 <a href="https://github.com/creatop-gtm/listmason/actions/workflows/tests.yml"><img alt="Tests" src="https://github.com/creatop-gtm/listmason/actions/workflows/tests.yml/badge.svg?branch=main"></a>
 
-**[Try the demo](https://demo.listmason.dev)** · [Install](#install-it) · [Open](#open-it) · [Update](#keep-it-up-to-date) · [How it works](#how-it-works) · [Works with](#what-it-works-with) · [Website](https://listmason.dev)
+**[Watch the video](https://listmason.dev/video/)** · **[Try the demo](https://demo.listmason.dev)** · [Install](#install-it) · [Open](#open-it) · [Update](#keep-it-up-to-date) · [How it works](#how-it-works) · [Works with](#what-it-works-with) · [Website](https://listmason.dev)
 
 Follow along: [LinkedIn](https://www.linkedin.com/in/jimmyresetar/) · [X](https://x.com/jimmyresetar)
 
 </div>
 
-![The ListMason app: a list of software companies with fit, verified work email, research, and an opening line for each](docs/release/overview.webp)
+<a href="https://listmason.dev/video/"><img alt="Watch ListMason in one minute: a list of software companies with fit, verified work email, research, and an opening line for each" src="docs/release/overview.webp"></a>
 
 ListMason gives an AI agent such as Claude Code or Codex everything it needs to build an outbound campaign. Give it a list, and it researches every company, finds and verifies the emails, cleans the names, and writes the copy, on your own computer and your own API keys. You review its work in the app: every prompt, every answer, where it came from, and what it cost.
 
