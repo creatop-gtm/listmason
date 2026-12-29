@@ -359,6 +359,9 @@
   });
 
   // ---- prompts and settings ----
+  function creditsOf(used) {
+    return Object.keys(used || {}).map(function (p) { return used[p].toLocaleString("en-US") + " " + ((D.credit_names || {})[p] || p) + " credits"; });
+  }
   function renderPrompts() {
     var html = '<h2 class="title">How each row was made</h2><p class="intro">Every step ran in this order, the same way for every row. The parts in double braces, like <span class="tpl" style="font-family:var(--mono);background:var(--accent-soft);color:var(--accent);padding:0 4px;border-radius:4px">{{company}}</span>, are filled in per row. Everything else is identical on every row.</p>';
     D.steps.forEach(function (step, si) {
@@ -369,6 +372,7 @@
       if (s.error) bits.push(s.error + " failed");
       if (s.truncated) bits.push(s.truncated + " cut off at the length limit");
       if (s.cost_usd) bits.push("$" + Number(s.cost_usd).toFixed(4) + " spent");
+      bits = bits.concat(creditsOf(s.credits));
       if (s.flags && s.flags.length) bits.push("flags: " + s.flags.map(function (f) { return f.flag + " " + f.count; }).join(", "));
       html += '<div class="card" id="step-' + si + '"><div class="head"><span class="step">Step ' + step.number + '</span><span class="label">' + esc(step.label) + '</span><span class="kind">' + esc(step.type) + "</span>" +
         (step.kept ? "" : '<span class="badge">used by later steps, not in the output</span>') + '</div><div class="body">' +
@@ -420,7 +424,7 @@
 
   document.title = "Review: " + D.spec;
   $("h-title").textContent = D.spec;
-  $("h-meta").textContent = D.rows.length + " rows · " + D.mode + (D.cost_usd ? " · $" + Number(D.cost_usd).toFixed(4) : "");
+  $("h-meta").textContent = D.rows.length + " rows · " + D.mode + (D.cost_usd ? " · $" + Number(D.cost_usd).toFixed(4) : "") + creditsOf(D.credits).map(function (c) { return " · " + c; }).join("");
   $("nostore").hidden = canStore;
   renderList(); renderRow(); renderPrompts();
 })();

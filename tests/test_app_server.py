@@ -392,7 +392,7 @@ class AppServer(ReviewFlow):
     def test_a_projection_over_the_cap_needs_a_higher_cap(self):
         self.sample()
         with mock.patch.object(app_server, "full_plan", lambda f, t: {
-                "ready": True, "reason": "", "projected_usd": 3.2, "max_usd": 1.0, "review_required": False,
+                "ready": True, "reason": "", "projected_usd": 3.2, "max_usd": 1.0, "credits": [], "review_required": False,
                 "verdict": None, "sample": {"run": "x"}}), \
              mock.patch.object(app_server, "_start_job", lambda f, t, mode: {"state": "running"}):
             with self.assertRaises(review.ReviewError):

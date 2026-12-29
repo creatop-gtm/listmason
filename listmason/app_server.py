@@ -55,7 +55,8 @@ import time
 
 from datetime import datetime, timezone
 
-from . import env, review, runner, spec_edit, table as tables, updates
+from . import credits, env, review, runner, spec_edit, table as tables, updates
+from .columns import registry
 from .review import DECISION, NOTE, ROW, ReviewError
 from .spec import SpecError, load as load_spec, shipped_pricing
 from .template import references
@@ -359,6 +360,7 @@ def run_payload(folder: Path, table: str, run: str) -> dict:
             "model": column.get("model"),
             "provider": column.get("provider"),
             "config": config,
+            "pricing": credits.pricing(column),
             "stats": stats.get(column["name"], {}),
         })
 
@@ -377,6 +379,7 @@ def run_payload(folder: Path, table: str, run: str) -> dict:
             "error": cell.get("error", ""),
             "source": cell.get("source", ""),
             "cost": cell.get("cost_usd") or 0,
+            "credits": cell.get("credits") or {},
             "cached": bool(cell.get("cached")),
             "tokens_in": meta.get("input_tokens"),
             "tokens_out": meta.get("output_tokens"),
@@ -417,7 +420,8 @@ def run_payload(folder: Path, table: str, run: str) -> dict:
         "spec_file": spec_path.relative_to(folder).as_posix(),
         "summary": {k: summary.get(k) for k in ("mode", "status", "started", "rows_processed", "rows_in_list",
                                                  "cost_usd", "projected_full_cost_usd", "max_usd", "spec_hash",
-                                                 "duplicates_left_out", "dedupe")},
+                                                 "duplicates_left_out", "dedupe",
+                                                 "credits", "credit_limits", "credit_names", "stopped_at")},
         "list": (_list_path(summary, run_dir) or Path(str(summary.get("list", "")))).name,
         "inputs": inputs,
         "shown_inputs": shown,
@@ -726,7 +730,6 @@ def _jobs() -> dict:
 
 
 def spec_payload(folder: Path, table: str) -> dict:
-    from .columns import registry
     spec_path, list_path = _table(folder, table)
     raw = spec_edit.columns(spec_path)
     try:
@@ -756,6 +759,8 @@ def spec_payload(folder: Path, table: str) -> dict:
         "sample_rows": sample_rows,
         "columns": [{"name": c.get("name"), "type": c.get("type"),
                      "config": {k: v for k, v in c.items() if k not in ("name", "type")},
+                     # The most one row can use, by the provider's name: what a sample could take.
+                     "credits": {credits.name(p): n for p, n in credits.most(c, registry()).items()},
                      "files": spec_edit.file_fields(spec_path, c)} for c in raw],
         "types": {name: module.DOC for name, module in registry().items()},
         "providers": _providers(spec_path),
@@ -832,7 +837,7 @@ def full_plan(folder: Path, table: str) -> dict:
     and a projected cost under the cap."""
     spec_path, list_path = _table(folder, table)
     plan = {"table": table, "list": list_path.name, "rows": None, "max_usd": None, "review_required": False,
-            "sample": None, "projected_usd": None, "split": [], "verdict": None, "ready": False, "reason": "",
+            "sample": None, "projected_usd": None, "split": [], "credits": [], "verdict": None, "ready": False, "reason": "",
             "job": job_status(table)}
     if not spec_edit.columns(spec_path):
         plan["reason"] = "This table has no columns yet. Add one and run a sample first."
@@ -854,6 +859,11 @@ def full_plan(folder: Path, table: str) -> dict:
                           "This table has no sample yet, and the full run's cost is projected from one. Run a sample first.")
         return plan
     run_dir = Path(sample["_dir"])
+    types = registry()
+    if not credits.counted(sample, spec.columns, types):
+        plan["reason"] = ("This sample was made before ListMason counted credits, so it cannot say how many the whole list needs. "
+                          "Run a sample again: its remembered answers are free.")
+        return plan
     record = {}
     if (run_dir / review.RECORD).is_file():
         record = json.loads((run_dir / review.RECORD).read_text(encoding="utf-8"))
@@ -868,6 +878,7 @@ def full_plan(folder: Path, table: str) -> dict:
                 "rejected": record.get("rejected", 0)},
         projected_usd=round(projected, 4),
         split=sorted(split, key=lambda c: -c["usd"]),
+        credits=credits.plan(sample, spec.columns, types, rows, spec.credit_limits),
         verdict=record.get("verdict"),
     )
     if sample.get("failing_columns"):
@@ -895,12 +906,28 @@ def start_full(folder: Path, table: str, body: dict) -> dict:
             raise ReviewError("the cap must be a number of dollars")
         if cap < plan["projected_usd"]:
             raise ReviewError(f"the cap must be at least the projected ${plan['projected_usd']:.2f}")
-        if cap != plan["max_usd"]:
-            with _LOCK:
-                spec_edit.set_budget(spec_path, table, cap)
     elif plan["projected_usd"] > plan["max_usd"]:
         raise ReviewError(f"the sample projects ${plan['projected_usd']:.2f} for the whole list, above the "
                           f"${plan['max_usd']:.2f} cap. Raise the cap to run it")
+    asked = body.get("credits") or {}
+    if not isinstance(asked, dict):
+        raise ReviewError("credits must be a limit per provider")
+    changed = {}
+    for one in plan["credits"]:
+        try:
+            limit = credits.number(asked.get(one["provider"], one["limit"]))
+        except (TypeError, ValueError, OverflowError):
+            raise ReviewError(f"the {one['name']} limit must be a number of credits")
+        if not limit >= one["expected"]:
+            raise ReviewError(f"the {one['name']} limit must be at least the {one['expected']:,} credits the sample projects")
+        if limit != one["limit"]:
+            changed[one["provider"]] = limit
+    # Everything was in order, so now the limits are written.
+    with _LOCK:
+        if cap is not None and cap != plan["max_usd"]:
+            spec_edit.set_budget(spec_path, table, cap)
+        if changed:
+            spec_edit.set_credit_limits(spec_path, table, changed)
     if plan["review_required"] and plan["verdict"] != "go":
         if body.get("go") is not True:
             raise ReviewError("this table's full run waits for your go on the sample")
@@ -914,7 +941,8 @@ LIVE_ROWS_SHOWN = 500  # a full run shows its first rows filling in; the counts 
 def live_state(live: Path, with_rows: bool = True, row_limit: int | None = None) -> dict:
     """The running job as the live file tells it: its rows, and every cell so far.
     Without rows, only the counts; with a row limit, the first rows and every count."""
-    state = {"columns": [], "rows": [], "done": False, "cells_done": 0, "cost": 0.0, "column": "", "max_usd": None, "by": ""}
+    state = {"columns": [], "rows": [], "done": False, "cells_done": 0, "cost": 0.0, "column": "", "max_usd": None, "by": "",
+             "credits": {}, "credit_limits": {}, "credit_names": {}}
     if not live.is_file():
         return state
     by_row: dict[int, dict] = {}
@@ -929,6 +957,7 @@ def live_state(live: Path, with_rows: bool = True, row_limit: int | None = None)
         if kind == "start":
             state["columns"] = event["columns"]
             state["max_usd"], state["by"] = event.get("max_usd"), event.get("by", "")
+            state["credit_limits"], state["credit_names"] = event.get("credit_limits") or {}, event.get("credit_names") or {}
             state["rows"] = [{"row": r["row"], "inputs": r["inputs"], "cells": {}} for r in event["rows"]]
             by_row = {r["row"]: r for r in state["rows"]}
         elif kind == "cell":
@@ -936,8 +965,9 @@ def live_state(live: Path, with_rows: bool = True, row_limit: int | None = None)
                 if number in by_row:
                     by_row[number]["cells"][event["column"]] = {
                         "value": event.get("value", ""), "fields": event.get("fields") or {}, "status": event.get("status"),
-                        "cost": event.get("cost") or 0, "cached": bool(event.get("cached")), "error": event.get("error", "")}
+                        "cost": event.get("cost") or 0, "credits": event.get("credits") or {}, "cached": bool(event.get("cached")), "error": event.get("error", "")}
             state["cost"] += float(event.get("cost") or 0)
+            credits.add(state["credits"], event.get("credits") or {})
             state["column"] = event["column"]
         elif kind == "column":
             for cell in event.get("cells", []):
@@ -946,6 +976,7 @@ def live_state(live: Path, with_rows: bool = True, row_limit: int | None = None)
         elif kind == "end":
             state["done"] = True
             state["run"] = event.get("run")
+    state["credits"] = credits.tidy(state["credits"])
     state["cells_done"] = sum(len(r["cells"]) for r in state["rows"])
     # Counted over every row, also those a full run does not send.
     state["column_done"] = {c["name"]: sum(c["name"] in r["cells"] for r in state["rows"]) for c in state["columns"]}

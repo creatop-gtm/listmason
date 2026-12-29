@@ -72,7 +72,7 @@ class Page(unittest.TestCase):
         real = app_server.full_plan
         with mock.patch.object(app_server, "full_plan", lambda *a: {k: v for k, v in real(*a).items() if k != "split"}):
             self.page.get_by_text("Run all rows").first.click()
-            self.page.get_by_text("Expected cost").wait_for()
+            self.page.get_by_text("The run stops at").wait_for()
 
     def test_the_details_slide_in_without_moving_the_page(self):
         self.cell(0).click()
@@ -335,7 +335,7 @@ class Page(unittest.TestCase):
         names.first.wait_for()
         for said, hover in zip(names.all_inner_texts(), names.evaluate_all("(all) => all.map((e) => e.title)")):
             self.assertNotRegex(said, "(?i)plan|credits|from ")
-            self.assertRegex(hover, "^From .+, (free|monthly plan|uses credits|.+a find)$")
+            self.assertRegex(hover, "^From .+, (free|monthly plan|[0-9.]+ credits? a find|.+a find)$")
 
     def test_a_decision_shows_beside_the_row_with_the_details_open(self):
         def said(word):

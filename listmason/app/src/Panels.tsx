@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { ArrowClockwiseIcon, CaretDownIcon, CaretUpIcon, CheckIcon, PencilSimpleIcon, SlidersHorizontalIcon, XIcon } from "@phosphor-icons/react";
 import type { ReviewChange, Row, RunData } from "./api";
-import { ADD, checkSource, fieldKey, inTrouble, isJudge, label, money, REVIEW, shortSource, shortUrl, stepOf, verdictOf } from "./lib";
+import { ADD, checkSource, creditList, fieldKey, inTrouble, isJudge, label, money, REVIEW, shortSource, shortUrl, stepOf, unspentText, verdictOf } from "./lib";
 import { missText } from "./Grid";
 import { Button, IconButton, kindOfColumn, kindOfStep, Lbl, Linked, Logo, PanelHead, Tag, Template, TextArea, Tile, toneFor } from "./ui";
 
@@ -149,7 +149,7 @@ export function CellPanel({ data, selected, live, save, onColumn, onCell, onStep
           <dl className="kv">
             {RULES.has(step.type) ? <KV k="Made by">Fixed rules, no model</KV> : step.type === "fetch" ? cell.source && <KV k="Page"><Linked text={cell.source} column="page">{shortUrl(cell.source)}</Linked></KV>
               : cell.source && <KV k="Made by"><span className="withlogo"><Logo name={cell.source} />{madeBy(cell.source)}</span></KV>}
-            <KV k="Cost">{cell.cost ? money(cell.cost, 5) : cell.cached ? "Nothing this run, remembered from an earlier one" : "Free"}</KV>
+            <KV k="Cost">{[cell.cost ? money(cell.cost, 5) : "", ...creditList(cell.credits, data.summary.credit_names)].filter(Boolean).join(", ") || (cell.cached ? "Nothing this run, remembered from an earlier one" : unspentText(step, {}))}</KV>
             {cell.tokens_in != null && <KV k="Tokens">{cell.tokens_in.toLocaleString()} in, {(cell.tokens_out || 0).toLocaleString()} out</KV>}
             {cell.chars != null && <KV k="Read">{cell.chars.toLocaleString()} characters</KV>}
             {cell.ms != null && <KV k="Took">{(cell.ms / 1000).toFixed(1)} seconds</KV>}
@@ -232,7 +232,7 @@ export function ColumnPanel({ data, columnKey, onEdit, onClose }: { data: RunDat
             {!!stats.error && <KV k="Failed">{stats.error.toLocaleString()}</KV>}
             {!!blanked && <KV k="Blanked by a check">{blanked.toLocaleString()}</KV>}
             {!!stats.truncated && <KV k="Cut off">{stats.truncated}</KV>}
-            <KV k="Cost">{stats.cost_usd ? `${money(stats.cost_usd)}, about ${money(perThousand, 2)} per 1,000 rows` : "Free"}</KV>
+            <KV k="Cost">{[stats.cost_usd ? `${money(stats.cost_usd)}, about ${money(perThousand, 2)} per 1,000 rows` : "", ...creditList(stats.credits, data.summary.credit_names)].filter(Boolean).join(", ") || unspentText(step, stats)}</KV>
             {!!stats.flags?.length && <KV k="Flags">{stats.flags.map((f) => `${label(f.flag)} ${f.count}`).join(", ")}</KV>}
           </dl></>}
         {settings.length > 0 && <><Lbl>Settings</Lbl><dl className="kv">{settings.map(([k, v]) => <KV key={k} k={label(k)}><Template text={typeof v === "string" ? v : Array.isArray(v) ? v.join(", ") : v && typeof v === "object" ? Object.entries(v).map(([a, b]) => `${label(a)}: ${b}`).join(", ") : String(v)} /></KV>)}</dl></>}

@@ -321,6 +321,44 @@ def set_budget(spec_path: Path, spec_name: str, max_usd: float) -> dict:
     return {"ok": True, "max_usd": round(float(max_usd), 2)}
 
 
+_CREDITS = re.compile(r"^\s*\[\s*budget\s*\.\s*credits\s*\]\s*(#.*)?$")
+
+
+def set_credit_limits(spec_path: Path, spec_name: str, limits: dict) -> dict:
+    """Set these providers' limits in ``[budget.credits]``, changing only their lines (or adding
+    them). Like the cap in dollars, they are not part of the spec's hash."""
+    if any(not re.fullmatch(r"[a-z0-9_-]+", p) or isinstance(n, bool) or not isinstance(n, (int, float))
+           or not 0 <= n < float("inf") for p, n in limits.items()):
+        raise EditError(["a credit limit must be a number, not below zero"])
+    text = spec_path.read_text(encoding="utf-8")
+    lines = text.splitlines(keepends=True)
+    at = next((i for i, line in enumerate(lines) if _CREDITS.match(line)), None)
+    if at is None:
+        at = next((i for i, line in enumerate(lines) if _COLUMN.match(line)), len(lines))
+        lines[at:at] = ["[budget.credits]\n", "\n"]
+    for provider, n in limits.items():
+        end = next((i for i in range(at + 1, len(lines)) if _TABLE.match(lines[i]) or _COLUMN.match(lines[i])), len(lines))
+        line = re.compile(rf"^(\s*{re.escape(provider)}\s*=\s*)([^#\n]*?)(\s*(#.*)?)$")
+        found = next((i for i in range(at + 1, end) if line.match(lines[i].rstrip("\n"))), None)
+        if found is None:
+            lines.insert(at + 1, f"{provider} = {n}\n")
+        else:
+            match = line.match(lines[found].rstrip("\n"))
+            lines[found] = match.group(1) + str(n) + match.group(3) + "\n"
+    new_text = "".join(lines)
+    before = tomllib.loads(text)
+    try:
+        after = tomllib.loads(new_text)
+    except tomllib.TOMLDecodeError as exc:
+        raise EditError([f"the credit limit could not be written: {exc}"]) from exc
+    wanted = {**before, "budget": {**before.get("budget", {}), "credits": {**before.get("budget", {}).get("credits", {}), **limits}}}
+    if after != wanted:
+        raise EditError(["the credit limit could not be written without touching anything else; edit the spec by hand"])
+    _history(spec_path, spec_name)
+    spec_path.write_text(new_text, encoding="utf-8")
+    return {"ok": True, "credits": after["budget"]["credits"]}
+
+
 _DEDUPE = re.compile(r"^dedupe\s*=")
 
 

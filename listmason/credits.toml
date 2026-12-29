@@ -1,0 +1,59 @@
+# What one find uses, in each provider's own credits. Only providers paid by the credit are here.
+#
+# These sit beside the provider files, not in them, because any edit to a provider's file drops
+# the answers remembered for every column that uses it, and asking again uses credits.
+#
+# A provider's `default` is for any action without a number of its own. The numbers come from the
+# providers' published rates (2026-12-26); a plan with its own rates makes them an estimate.
+# A provider file of your own says it with credits_per_hit, and counts as 1 a find without it.
+
+[apollo]
+default = 1
+phone = 9              # 8 for the mobile, on top of 1 for the person
+
+[bouncer]
+default = 1
+
+[coldiq]
+work_email = 0.31
+personal_email = 0.31
+phone = 1.54
+person = 0.15
+company = 0.03
+
+[debounce]
+default = 1
+
+[dropcontact]
+default = 1
+
+[findymail]
+default = 1
+phone = 10
+
+[fullenrich]
+default = 1
+
+[hunter]
+email = 1
+company = 0.2
+person = 0.2
+
+[icypeas]
+default = 1
+
+[millionverifier]
+default = 1            # unknown and catch-all answers are given back later, so they count here
+
+[neverbounce]
+default = 1
+
+[peopledatalabs]
+default = 1
+
+[prospeo]
+default = 1
+
+[zerobounce]
+default = 1
+unknown = 0            # an unknown answer is not charged

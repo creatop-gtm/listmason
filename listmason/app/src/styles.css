@@ -279,11 +279,12 @@ body.dragging-row, body.dragging-row * { cursor: grabbing !important; user-selec
 .hint code { background: var(--quiet-bg); border-radius: 4px; padding: 1px 5px; font-size: 12px; overflow-wrap: anywhere; }
 .kv { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 7px 12px; }
 .kv dt { color: var(--mut); } .kv dd { overflow-wrap: anywhere; }
-.split-cost { margin: 0 0 14px; padding: 0 2px; }
-.splitrow { display: grid; grid-template-columns: auto minmax(0, 1fr) 96px 64px; align-items: center; gap: 10px; min-height: 30px; }
-.splitrow b { text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; }
-.splitname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .splitname small { margin-left: 8px; color: var(--faint); font-size: 12px; }
-.splitbar { height: 5px; border-radius: 3px; background: var(--line-soft); overflow: hidden; } .splitbar i { display: block; height: 100%; border-radius: 3px; background: var(--good-bar); }
+/* The limits of a full run: what, how much is expected, where it stops. */
+.limits { display: grid; grid-template-columns: minmax(0, 1fr) auto 112px; gap: 9px 18px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 12px 0; }
+.limits > b { font-weight: 600; font-variant-numeric: tabular-nums; } .limits small { display: block; color: var(--mut); font-size: 12px; }
+.limits > :nth-child(n+2) { justify-self: end; } .limits > span:not(.capline) { justify-self: start; }
+.limits > hr { grid-column: 1 / -1; width: 100%; margin: 0; border: 0; border-top: 1px solid var(--line-soft); }
+.limits > hr + b:nth-child(n) { justify-self: start; } .limits .cap { width: 88px; }
 .kv.boxed { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 12px 0; align-items: center; }
 .withlogo { display: inline-flex; align-items: center; gap: 6px; }
 .box { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }

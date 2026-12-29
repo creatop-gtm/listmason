@@ -61,9 +61,17 @@ function defaultOrder(actions: Action[]): Action[] {
     || a.info.name.localeCompare(b.info.name));
 }
 
-function priceText(info: ProviderInfo): string {
+const creditsA = (n: number, what: string) => `${n} ${n === 1 ? "credit" : "credits"} a ${what}`;
+function priceText({ info, action }: Action): string {
+  if (info.pricing === "credits") return creditsA(info.actions[action]?.credits ?? 1, "find");
   if (info.cost_per_hit > 0) return `$${info.cost_per_hit} a find`;
-  return info.pricing === "free" ? "Free" : info.pricing === "plan" ? "Monthly plan" : "Uses credits";
+  return info.pricing === "free" ? "Free" : "Monthly plan";
+}
+/** What a check uses: DeBounce is built in, so it has no provider file to say. */
+function checkText(spec: SpecData, verifier: string): string {
+  if (verifier === "debounce") return creditsA(1, "check");
+  const info = spec.providers?.[verifier];
+  return !info ? "" : info.pricing === "credits" ? creditsA(info.actions.verify?.credits ?? 1, "check") : info.pricing === "plan" ? "Checks on your plan" : "Free checks";
 }
 
 const fromWhat = (inputs: string[]) => {
@@ -75,7 +83,7 @@ const fromWhat = (inputs: string[]) => {
 };
 
 /** What a provider needs and how it charges, shown on hover so the list stays names and switches. */
-const onHover = (a: Action) => `${fromWhat(a.inputs)}, ${priceText(a.info).toLowerCase()}`;
+const onHover = (a: Action) => `${fromWhat(a.inputs)}, ${priceText(a).toLowerCase()}`;
 
 // Headers an input is usually found under, most likely first.
 const INPUT_HEADERS: Record<string, string[]> = {
@@ -330,7 +338,6 @@ export function JobEditor({ spec, name, index, job, sample, onSaved, onCancel, o
   const keyed = (v: string) => v === "debounce" ? spec.debounce_key_set : !!spec.providers?.[v]?.key_set;
   const [verifier, setVerifier] = useState(() => String(config.verify || verifierNames.find(keyed) || "debounce"));
   const [accept, setAccept] = useState(String(config.accept || "safe"));
-  const [cost, setCost] = useState(config.cost_per_check != null ? String(config.cost_per_check) : verifier === "debounce" ? "0.0015" : "");
   const singleAct = byUse[single];
   const fieldChoices = waterfallJob ? ["found_by", "tried", ...(verifyOn && info?.verify ? ["check", "check_reason"] : [])] : singleAct?.fields || [];
   const [outputs, setOutputs] = useState<Set<string>>(() => new Set(Array.isArray(config.outputs) ? config.outputs as string[]
@@ -351,14 +358,14 @@ export function JobEditor({ spec, name, index, job, sample, onSaved, onCancel, o
   const [drag, setDrag] = useState<number | null>(null);
 
   const chipText = () => {
-    if (!waterfallJob) return singleAct ? priceText(singleAct.info) : "";
+    if (!waterfallJob) return singleAct ? priceText(singleAct) : "";
     const credit = used.some((s) => byUse[s.use].info.pricing === "credits");
-    const check = verifyOn && info?.verify && cost ? `$${cost} a check` : "";
+    const check = verifyOn && info?.verify ? checkText(spec, verifier) : "";
     return [credit ? "Uses credits" : "", check].filter(Boolean).join(", ") || "Free per row";
   };
 
   const build = (): Record<string, unknown> => {
-    const keep = carried(config, ["job", "inputs", "steps", "verify", "accept", "cost_per_check", "outputs", "skip_if_filled",
+    const keep = carried(config, ["job", "inputs", "steps", "verify", "accept", "outputs", "skip_if_filled",
       "provider", "action", ...allInputs, ...actions.flatMap((a) => [...a.inputs, ...a.optional])]);
     const chosen = [...outputs].filter((o) => fieldChoices.includes(o));
     const base: Record<string, unknown> = { ...keep };
@@ -368,7 +375,7 @@ export function JobEditor({ spec, name, index, job, sample, onSaved, onCancel, o
       const out: Record<string, unknown> = { type: "waterfall", job, inputs: given,
         steps: chain ? steps.filter((s) => byUse[s.use]).map((s) => s.on ? s.use : { use: s.use, off: true })
           : onSteps.slice(0, 1).map((s) => s.use), ...base, outputs: chosen };
-      if (verifyOn && info?.verify) Object.assign(out, { verify: verifier, accept, cost_per_check: Number(String(cost).replace(",", ".")) || 0 });
+      if (verifyOn && info?.verify) Object.assign(out, { verify: verifier, accept });
       return out;
     }
     const act = byUse[single];
@@ -428,9 +435,8 @@ export function JobEditor({ spec, name, index, job, sample, onSaved, onCancel, o
         {waterfallJob && info?.verify && <Section title="Check each address">
           <div className="line"><span>Verify before keeping it</span><Toggle label="Verify before keeping it" on={verifyOn} onChange={setVerifyOn} /></div>
           {verifyOn && <>
-            <div className="pair"><Lbl>Checked by</Lbl><Pick label="Checked by" value={verifier} onChange={(v) => { setVerifier(v); if (v === "debounce" && !cost) setCost("0.0015"); }}
+            <div className="pair"><Lbl>Checked by</Lbl><Pick label="Checked by" value={verifier} onChange={setVerifier}
               options={verifierNames.map((v) => ({ value: v, label: logoOf(v), icon: <Logo name={logoOf(v)} />, hint: keyed(v) ? undefined : "No key" }))} /></div>
-            <div className="pair"><Lbl>Cost of one check</Lbl><TextBox label="Cost of one check, in dollars" inputMode="decimal" value={cost} placeholder="0.0015" onChange={setCost} /></div>
             <div className="pair"><Lbl>Keep</Lbl><Pick label="Which addresses to keep" value={accept} onChange={setAccept} options={[{ value: "safe", label: "Safe ones, risky as a fallback" }, { value: "safe_risky", label: "Safe and risky" }]} /></div>
           </>}
         </Section>}
@@ -470,14 +476,13 @@ export function VerifyEditor({ spec, name, index, sample, onSaved, onCancel, onB
   const verifiers = ["debounce", ...Object.entries(spec.providers || {}).filter(([, p]) => p.kinds.includes("verify")).map(([n]) => n)];
   const keyed = (v: string) => v === "debounce" ? spec.debounce_key_set : !!spec.providers?.[v]?.key_set;
   const [provider, setProvider] = useState(String(config.provider || verifiers.find(keyed) || "debounce"));
-  const [cost, setCost] = useState(config.cost_per_check != null ? String(config.cost_per_check) : provider === "debounce" ? "0.0015" : "");
   const FIELDS = ["reason", "role", "free", "did_you_mean"];
   const [outputs, setOutputs] = useState<Set<string>>(() => new Set(Array.isArray(config.outputs) ? config.outputs as string[] : FIELDS));
   const { saving, problems, save } = useSave(spec, !!existing, existing ? existing.name : colName, position, onSaved);
 
   const build = () => {
-    const keep = carried(config, ["email", "provider", "cost_per_check", "outputs"]);
-    const out: Record<string, unknown> = { type: "verify", email, cost_per_check: Number(String(cost).replace(",", ".")) || 0, ...keep,
+    const keep = carried(config, ["email", "provider", "outputs"]);
+    const out: Record<string, unknown> = { type: "verify", email, ...keep,
       outputs: FIELDS.filter((f) => outputs.has(f)) };
     if (provider !== "debounce") out.provider = provider;
     return out;
@@ -495,11 +500,10 @@ export function VerifyEditor({ spec, name, index, sample, onSaved, onCancel, onB
         <ColumnPick label="Email to check" value={email} columns={columns} sample={sample} onChange={setEmail} placeholder="Choose a column" />
         <Section title="Verifier">
           <div className="box">{verifiers.map((v) => (
-            <label key={v} className="step choose"><input type="radio" name="verifier" checked={provider === v} onChange={() => { setProvider(v); if (v === "debounce" && !cost) setCost("0.0015"); }} />
+            <label key={v} className="step choose"><input type="radio" name="verifier" checked={provider === v} onChange={() => setProvider(v)} />
               <Logo name={nameOf(v)} size={24} /><span className="stepname">{nameOf(v)}{!tested(v) && <small>Not tested</small>}</span>
               <KeyTag set={keyed(v)} envName={v === "debounce" ? "DEBOUNCE_API_KEY" : spec.providers[v]?.key_env} label={nameOf(v)} onSaved={reload} /></label>))}</div>
-          <div className="pair"><Lbl>Cost of one check</Lbl><TextBox label="Cost of one check, in dollars" inputMode="decimal" value={cost} placeholder="0.0015" onChange={setCost} /></div>
-          <p className="hint">In dollars, so the run's cap counts it. Verifiers disagree with each other, so keep to one per list.</p>
+          <p className="hint">Checks use the verifier's own credits, and a full run has a limit for them. Verifiers disagree with each other, so keep to one per list.</p>
         </Section>
         <Section title="What comes back">
           <div className="verdicts"><Tag tone="ok">Safe</Tag><span>Send</span><Tag tone="warn">Risky</Tag><span>The server accepts everything, so it is your call</span><Tag tone="no">Invalid</Tag><span>Leave it out</span><Tag tone="skip">Unknown</Tag><span>Asked again on the next run</span></div>
@@ -511,7 +515,7 @@ export function VerifyEditor({ spec, name, index, sample, onSaved, onCancel, onB
         {!keyed(provider) && <div className="callout warn">Add a key for {nameOf(provider)}, or pick another verifier.</div>}
         <Problems problems={problems} />
       </div>
-      <Footer spec={spec} chip={cost ? `$${cost} a check` : "Set the cost of a check"} saving={saving} disabled={!colName || !email || !keyed(provider)} save={(run) => save(build(), run)} />
+      <Footer spec={spec} chip={checkText(spec, provider)} saving={saving} disabled={!colName || !email || !keyed(provider)} save={(run) => save(build(), run)} />
     </>
   );
 }

@@ -31,7 +31,7 @@ Exit codes:
     0  fine
     1  the spec or list has problems (printed as a list), nothing ran
     2  the command line itself was wrong
-    3  the run stopped at the cost cap
+    3  the run stopped at the cost cap, or at a provider's credit limit
     4  the run finished, but a column failed on most of its rows
 """
 
@@ -44,7 +44,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import __version__, env, review, review_page, runner, spec as specs, table as tables
+from . import __version__, credits, env, review, review_page, runner, spec as specs, table as tables
 from .cache import Cache
 from .columns import registry as load_registry
 from .columns.base import Context
@@ -119,6 +119,12 @@ def _out_root(args, spec) -> Path:
     return Path(args.out) if args.out else spec.path.resolve().parent / "runs" / spec.name
 
 
+def _credits(summary: dict, which: str) -> str:
+    """ "FullEnrich 4,800, DeBounce 1,000": one count per provider, never added together."""
+    names = summary.get("credit_names") or {}
+    return ", ".join(f"{names.get(p, p)} {n:,}" for p, n in summary[which].items())
+
+
 def _summary_text(summary: dict) -> str:
     lines = [
         f"{summary['spec']} ({summary['mode']}): {summary['status']}"
@@ -128,6 +134,13 @@ def _summary_text(summary: dict) -> str:
            if summary.get("duplicates_left_out") else ""),
         f"  cost: {_usd(summary['cost_usd'])} of a ${summary['max_usd']:.2f} cap",
     ]
+    if summary.get("credits"):
+        lines.append("  credits: " + _credits(summary, "credits"))
+    if summary.get("stopped_at") not in (None, "", "usd"):
+        at = summary["stopped_at"]
+        lines.append(f"  stopped at the limit of {summary['credit_limits'][at]:,} {summary['credit_names'][at]} credits")
+    if summary["mode"] == "sample" and summary.get("projected_full_credits"):
+        lines.append("  projected credits for the whole list: " + _credits(summary, "projected_full_credits"))
     if summary["mode"] == "sample":
         lines.append(f"  projected cost for the whole list: {_usd(summary['projected_full_cost_usd'])}")
     for column in summary["columns"]:
@@ -236,6 +249,8 @@ def cmd_check(args) -> int:
     spec, table, registry, ctx = state
     estimate = specs.estimate(spec, len(table.rows), registry, ctx)
     sample = runner.find_sample(_out_root(args, spec), spec.hash, table.sha256)
+    counted = sample is not None and credits.counted(sample, spec.columns, registry)
+    limits = credits.plan(sample if counted else None, spec.columns, registry, len(table.rows), spec.credit_limits)
     payload = {
         "ok": True,
         "spec": spec.name,
@@ -245,6 +260,7 @@ def cmd_check(args) -> int:
         "includes": sorted(spec.includes),
         "max_usd": spec.max_usd,
         "estimated_upper_bound_usd": round(estimate, 4),
+        "credits": limits if counted else [{k: v for k, v in one.items() if k not in ("expected", "low")} for one in limits],
         "sampled": sample is not None,
         "review_required": spec.review_required,
         "review_verdict": review.verdict_for(Path(sample["_dir"])) if sample else None,
@@ -255,6 +271,10 @@ def cmd_check(args) -> int:
             + (f"  included files: {', '.join(payload['includes'])}\n" if spec.includes else "")
             +
             f"  cost cap: ${spec.max_usd:.2f}, rough upper bound for the whole list: {_usd(estimate)}\n"
+            + "".join(f"  {one['name']} credits: "
+                      + (f"about {one['expected']:,} expected, " if counted else "")
+                      + (f"stops at {one['limit']:,}\n" if counted or one["own"] else "no limit until a sample projects one\n")
+                      for one in limits)
             + (f"  sampled: yes, projected {_usd(sample['projected_full_cost_usd'])} for the whole list"
                if sample else "  sampled: not yet for this exact spec and list. Run `listmason sample` first."))
     _emit(args, payload, text)
@@ -283,6 +303,7 @@ def _run(args, mode: str) -> int:
             return _fail(args, [f"--only-rows names rows the list does not have: {', '.join(map(str, missing[:10]))}"
                                 if missing else "--only-rows named no rows"])
 
+    limits = None  # the table's own; a full run adds one for every other provider, from its sample
     if mode == "run" and not args.skip_sample:
         sample = runner.find_sample(out_root, spec.hash, table.sha256)
         if sample is None:
@@ -298,12 +319,23 @@ def _run(args, mode: str) -> int:
             return _fail(args, [
                 f"the sample failed on most rows in: {', '.join(sample['failing_columns'])}. "
                 f"Fix the cause and sample again. Details: {sample['out_dir']}/summary.json"])
+        if not credits.counted(sample, spec.columns, registry):
+            return _fail(args, ["this sample was made before ListMason counted credits, so it cannot say how many the whole list "
+                                "needs. Run `listmason sample` again: its remembered answers are free."])
         rows = len(table.rows) if args.limit is None else min(args.limit, len(table.rows))
         projected = sample["projected_full_cost_usd"] * rows / max(1, sample["rows_in_list"])
         if projected > spec.max_usd:
             return _fail(args, [
                 f"the sample projects {_usd(projected)} for {rows} rows, above the ${spec.max_usd:.2f} cap. "
                 "Raise budget.max_usd in the spec, or run fewer rows with --limit."])
+        planned = credits.plan(sample, spec.columns, registry, rows, spec.credit_limits)
+        low = [one for one in planned if one["low"]]
+        if low:
+            return _fail(args, [
+                f"the sample projects {one['expected']:,} {one['name']} credits for {rows} rows, above the limit of "
+                f"{one['limit']:,}. Raise {one['provider']} under [budget.credits] in the spec, or run fewer rows with --limit."
+                for one in low])
+        limits = {one["provider"]: one["limit"] for one in planned}
 
     cache = Cache(None if args.no_cache else env.home() / "cache.sqlite")
     refresh = {c.strip() for c in (args.refresh or "").split(",") if c.strip()}
@@ -314,7 +346,7 @@ def _run(args, mode: str) -> int:
         summary = runner.execute(
             spec, table, registry, ctx, cache, mode=mode, out_root=out_root,
             limit=getattr(args, "limit", None), sample_rows=getattr(args, "rows", None),
-            refresh=refresh, quiet=args.json, only_rows=only_rows,
+            refresh=refresh, quiet=args.json, only_rows=only_rows, credit_limits=limits,
             # Every run writes the live file the app reads, so a person can watch an agent work.
             live=Path(args.live) if getattr(args, "live", None) else out_root / runner.LIVE_FILE,
             stop=out_root / runner.STOP_FILE, started_by="app" if getattr(args, "live", None) else "agent",
@@ -513,7 +545,8 @@ def cmd_go(args) -> int:
     _emit(args, {**record, "table": args.table, "sample": plan["sample"]["run"], "projected_usd": plan["projected_usd"],
                  "max_usd": plan["max_usd"]},
           f"Go recorded on {args.table}'s sample {plan['sample']['run']}, from {record.get('reviewer')}: "
-          f"\"{args.words.strip()}\"\n  projected ${plan['projected_usd']:.2f} for the whole list, cap ${plan['max_usd']:.2f}. "
+          f"\"{args.words.strip()}\"\n  projected ${plan['projected_usd']:.2f} for the whole list, cap ${plan['max_usd']:.2f}"
+          + "".join(f"; about {one['expected']:,} {one['name']} credits, limit {one['limit']:,}" for one in plan["credits"]) + ". "
           f"Next: `listmason run {args.table}`.")
     return 0
 

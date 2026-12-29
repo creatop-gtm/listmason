@@ -30,7 +30,7 @@ import time
 
 import httpx
 
-from .. import providers as P
+from .. import credits as C, providers as P
 from .base import RESERVED_KEYS, Context, Result
 
 VERDICTS = ("safe", "risky", "invalid", "unknown")
@@ -42,8 +42,6 @@ FIELDS = ("reason", "role", "free", "did_you_mean")
 
 DOC = """
 email           (required) the address to verify, e.g. "{{email}}". Empty skips the row.
-cost_per_check  (required) what one verification costs you in USD, e.g. 0.001. Credits are prepaid,
-                so this is what makes the run's cost cap mean something. 0 is allowed if you mean it.
 provider        "debounce" (default), or any provider file of kind verify (`listmason providers`), e.g. "zerobounce".
 key             the API key. Default: DEBOUNCE_API_KEY, or the provider file's key_env, from the environment or .env.
 gsuite          true asks DeBounce to detect Google Workspace accept-all addresses. Default false.
@@ -59,6 +57,7 @@ outputs         value = safe | risky | invalid | unknown.
                 can confirm the person exists. unknown is never cached; the next run asks again.
 """.strip()
 
+# cost_per_check is what a check cost in dollars, before credits were counted. Specs from then still have it.
 KNOWN_KEYS = {"email", "cost_per_check", "provider", "key", "gsuite", "timeout", "retries"}
 DEBOUNCE_URL = "https://api.debounce.io/v1/"
 MAX_WORKERS = {"debounce": 5}
@@ -122,10 +121,7 @@ def validate(cfg: dict, ctx: Context) -> list[str]:
     elif from_file is not None:
         problems += [f"the provider file has problems: {p}" for p in P.problems(from_file)]
     cost = cfg.get("cost_per_check")
-    if cost is None:
-        problems.append("cost_per_check is required: what one verification costs you in USD (e.g. 0.001). "
-                        "Without it the run's cost cap cannot count verification")
-    elif isinstance(cost, bool) or not isinstance(cost, (int, float)) or cost < 0:
+    if cost is not None and (isinstance(cost, bool) or not isinstance(cost, (int, float)) or cost < 0):
         problems.append("cost_per_check must be a number of dollars, 0 or more")
     key_env = from_file["key_env"] if from_file else "DEBOUNCE_API_KEY"
     if not cfg.get("key") and not ctx.env.get(key_env):
@@ -146,9 +142,20 @@ def validate(cfg: dict, ctx: Context) -> list[str]:
     return problems
 
 
-def estimate(cfg: dict, n_rows: int, ctx: Context) -> float:
+def credits(cfg: dict) -> dict:
+    return C.per_check(str(cfg.get("provider") or ""))
+
+
+def dollars(cfg: dict, provider: str) -> float:
+    """What a check costs in dollars: nothing for a verifier paid by the credit."""
     cost = cfg.get("cost_per_check")
-    return float(cost) * n_rows if isinstance(cost, (int, float)) and not isinstance(cost, bool) else 0.0
+    if C.per_check(provider) or isinstance(cost, bool) or not isinstance(cost, (int, float)):
+        return 0.0
+    return float(cost)
+
+
+def estimate(cfg: dict, n_rows: int, ctx: Context) -> float:
+    return dollars(cfg, str(cfg.get("provider") or "")) * n_rows
 
 
 def _snake(label: str) -> str:
@@ -203,7 +210,6 @@ def run(cfg: dict, ctx: Context) -> Result:
             params["gsuite"] = "true"
         timeout = float(cfg.get("timeout", 45))
         retries = int(cfg.get("retries", 3))
-        cost = float(cfg.get("cost_per_check") or 0)
         last = "no answer"
         last_busy = False
 
@@ -243,7 +249,7 @@ def run(cfg: dict, ctx: Context) -> Result:
 
             result = _verdict(body) if isinstance(body, dict) else None
             if result is not None and response.status_code == 200:
-                result.cost_usd = cost
+                C.put(result, C.per_check(C.DEBOUNCE, result.value))
                 return _done(result, attempts, started)
             # Everything else is a non-answer: too many calls at once (which can
             # arrive as a 200 with success "0"), a server error, or a body that
@@ -270,7 +276,6 @@ def _from_file(cfg: dict, ctx: Context, email: str, provider: dict) -> Result:
     name = str(cfg.get("provider"))
     act = provider["actions"]["verify"]
     call = {"provider": name, "action": "verify", "email": email, "value": act.get("value", "status"),
-            "cost_per_hit": float(cfg.get("cost_per_check") or 0),
             "timeout": cfg.get("timeout", 45), "retries": cfg.get("retries", 3)}
     if cfg.get("key"):
         call["key"] = cfg["key"]
@@ -282,15 +287,15 @@ def _from_file(cfg: dict, ctx: Context, email: str, provider: dict) -> Result:
     verdict = verdicts.get(raw)
     if verdict is None:
         return Result.fail(f"{name} answered {raw or 'nothing'!r}, which its file does not map to a verdict",
-                           retryable=True, source=name)
+                           retryable=True, source=name, meta={C.KEY: C.of(answer)})
     reason = _snake(answer.fields.get("reason", ""))
     if reason in ("", "ok", "none"):  # a detail that says nothing: the status itself is the reason
         reason = _snake(raw) or verdict
     fields = {"reason": reason, "role": "true" if "role" in reason else _flag(answer.fields.get("role", "")),
               "free": _flag(answer.fields.get("free", "")),
               "did_you_mean": str(answer.fields.get("did_you_mean") or "").strip()}
-    return Result(value=verdict, fields=fields, source=name, meta={"raw": raw},
-                  cost_usd=float(cfg.get("cost_per_check") or 0), cacheable=verdict != "unknown")
+    return Result(value=verdict, fields=fields, source=name, meta={"raw": raw, C.KEY: C.per_check(name, verdict)},
+                  cost_usd=dollars(cfg, name), cacheable=verdict != "unknown")
 
 
 def _done(result: Result, attempts: int, started: float) -> Result:

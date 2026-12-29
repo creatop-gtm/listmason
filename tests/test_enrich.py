@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
 
-from listmason import providers as P
+from listmason import credits, providers as P
 from listmason import runner, spec as specs, table as tables
 from listmason.cache import Cache
 from listmason.columns import enrich, registry
@@ -272,16 +272,17 @@ class EnrichTests(unittest.TestCase):
         self.assertTrue(r.source.startswith("test.domain"))
 
     def test_found_false_is_empty_and_free(self):
-        r = self.run_cell(action="domain", domain="nobody.com", cost_per_hit=0.5)
+        r = self.run_cell(action="domain", domain="nobody.com")
         self.assertEqual(r.status, EMPTY)
-        self.assertEqual(r.cost_usd, 0.0)
+        self.assertEqual(credits.of(r), {})
 
     def test_found_is_a_value(self):
         self.assertEqual(self.run_cell(action="who", email="A@acme.com").value, "Ann")
         self.assertEqual(self.run_cell(action="who", email="b@acme.com").status, EMPTY)
 
     def test_cost_on_a_hit(self):
-        self.assertEqual(self.run_cell(action="domain", domain="acme.com", cost_per_hit=0.01).cost_usd, 0.01)
+        r = self.run_cell(action="domain", domain="acme.com", cost_per_hit=0.01)
+        self.assertEqual((credits.of(r), r.cost_usd), ({"test": 1}, 0.0))  # credits, never dollars
 
     def test_empty_required_input_skips_without_a_call(self):
         r = self.run_cell(action="domain", domain="  ")
@@ -305,33 +306,33 @@ class EnrichTests(unittest.TestCase):
         self.assertNotIn(KEY, r.error)
 
     def test_poll_until_done(self):
-        r = self.run_cell(action="async", full_name="ann", cost_per_hit=0.02)
-        self.assertEqual((r.status, r.value, r.cost_usd), (OK, "ann@acme.com", 0.02))
+        r = self.run_cell(action="async", full_name="ann")
+        self.assertEqual((r.status, r.value, credits.of(r)), (OK, "ann@acme.com", {"test": 1}))
         self.assertEqual([c["path"] for c in SEEN], ["/v1/start", "/v1/read", "/v1/read", "/v1/read"])
         self.assertEqual(r.fields, {})
 
     def test_poll_miss_is_empty_and_free(self):
-        r = self.run_cell(action="async", full_name="bob", cost_per_hit=0.02)
-        self.assertEqual((r.status, r.cost_usd), (EMPTY, 0.0))
+        r = self.run_cell(action="async", full_name="bob")
+        self.assertEqual((r.status, credits.of(r)), (EMPTY, {}))
 
     def test_two_calls_find_then_read_and_only_the_read_is_charged(self):
-        r = self.run_cell(action="best", domain="acme.com", cost_per_hit=0.02)
-        self.assertEqual((r.status, r.value, r.fields, r.cost_usd), (OK, "Ann", {"title": "Head of Sales"}, 0.02))
+        r = self.run_cell(action="best", domain="acme.com")
+        self.assertEqual((r.status, r.value, r.fields, credits.of(r)), (OK, "Ann", {"title": "Head of Sales"}, {"test": 1}))
         self.assertEqual([c["path"] for c in SEEN], ["/v1/search", "/v1/open"])
         SEEN.clear()
-        r = self.run_cell(action="best", domain="nobody.com", cost_per_hit=0.02)  # nobody to read: one call, free
-        self.assertEqual((r.status, r.cost_usd, [c["path"] for c in SEEN]), (EMPTY, 0.0, ["/v1/search"]))
-        r = self.run_cell(action="best", domain="gone.com", cost_per_hit=0.02)
-        self.assertEqual((r.status, r.cost_usd), (EMPTY, 0.0))
+        r = self.run_cell(action="best", domain="nobody.com")  # nobody to read: one call, free
+        self.assertEqual((r.status, credits.of(r), [c["path"] for c in SEEN]), (EMPTY, {}, ["/v1/search"]))
+        r = self.run_cell(action="best", domain="gone.com")
+        self.assertEqual((r.status, credits.of(r)), (EMPTY, {}))
 
     def test_a_404_while_waiting_and_nothing_to_wait_for(self):
-        r = self.run_cell(action="number", full_name="ann", cost_per_hit=0.1)
-        self.assertEqual((r.status, r.value, r.cost_usd), (OK, "+15550100", 0.1))
+        r = self.run_cell(action="number", full_name="ann")
+        self.assertEqual((r.status, r.value, credits.of(r)), (OK, "+15550100", {"test": 1}))
         self.assertEqual(len(SEEN), 4)
-        self.assertEqual(self.run_cell(action="number", full_name="bob", cost_per_hit=0.1).status, EMPTY)
+        self.assertEqual(self.run_cell(action="number", full_name="bob").status, EMPTY)
         SEEN.clear()
-        r = self.run_cell(action="number", full_name="cy", cost_per_hit=0.1)
-        self.assertEqual((r.status, r.cost_usd, len(SEEN)), (EMPTY, 0.0, 1))
+        r = self.run_cell(action="number", full_name="cy")
+        self.assertEqual((r.status, credits.of(r), len(SEEN)), (EMPTY, {}, 1))
 
     def test_apollo_is_there_for_every_job_it_can_do(self):
         from listmason import providers as P
@@ -351,7 +352,7 @@ class EnrichTests(unittest.TestCase):
         self.assertEqual(verify.validate({**cfg, "email": "{{email}}"}, self.ctx), [])
         self.assertTrue(any("limit of 3" in p for p in verify.validate({**cfg, "email": "x", "workers": 5}, self.ctx)))
         good = verify.run({**cfg, "email": "good@acme.com"}, self.ctx)
-        self.assertEqual((good.value, good.fields["role"], good.cost_usd), ("safe", "true", 0.002))
+        self.assertEqual((good.value, good.fields["role"], credits.of(good)), ("safe", "true", {"checker": 1}))
         self.assertEqual(verify.run({**cfg, "email": "all@acme.com"}, self.ctx).value, "risky")
         self.assertEqual(verify.run({**cfg, "email": "no@acme.com"}, self.ctx).value, "invalid")
         odd = verify.run({**cfg, "email": "odd@acme.com"}, self.ctx)
@@ -359,14 +360,14 @@ class EnrichTests(unittest.TestCase):
         self.assertIn("weird", odd.error)
 
     def test_unwrap_reads_json_packed_as_text(self):
-        r = self.run_cell(action="packed", who="ann", cost_per_hit=0.01)
-        self.assertEqual((r.status, r.value, r.fields, r.cost_usd), (OK, "ann@acme.com", {"size": "9"}, 0.01))
-        miss = self.run_cell(action="packed", who="bob", cost_per_hit=0.01)
-        self.assertEqual((miss.status, miss.cost_usd), (EMPTY, 0.0))
+        r = self.run_cell(action="packed", who="ann")
+        self.assertEqual((r.status, r.value, r.fields, credits.of(r)), (OK, "ann@acme.com", {"size": "9"}, {"test": 1}))
+        miss = self.run_cell(action="packed", who="bob")
+        self.assertEqual((miss.status, credits.of(miss)), (EMPTY, {}))
 
     def test_a_miss_sent_as_an_error_is_empty_and_other_errors_stay_errors(self):
-        miss = self.run_cell(action="refuses", who="nobody", cost_per_hit=0.01)
-        self.assertEqual((miss.status, miss.cost_usd), (EMPTY, 0.0))
+        miss = self.run_cell(action="refuses", who="nobody")
+        self.assertEqual((miss.status, credits.of(miss)), (EMPTY, {}))
         refused = self.run_cell(action="refuses", who="ann")
         self.assertEqual(refused.status, ERROR)
         self.assertIn("INSUFFICIENT_CREDITS", refused.error)

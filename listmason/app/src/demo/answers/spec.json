@@ -22,7 +22,8 @@
     "url": "{{domain}}",
     "workers": 1
    },
-   "files": {}
+   "files": {},
+   "credits": {}
   },
   {
    "name": "good_fit",
@@ -35,7 +36,8 @@
     "prompt": "Does {{company}} make or mould plastic parts for other businesses? Read {{website}} and answer Yes or No.",
     "workers": 1
    },
-   "files": {}
+   "files": {},
+   "credits": {}
   },
   {
    "name": "contact",
@@ -53,7 +55,8 @@
     ],
     "workers": 1
    },
-   "files": {}
+   "files": {},
+   "credits": {}
   },
   {
    "name": "work_email",
@@ -71,7 +74,6 @@
      "hunter.email"
     ],
     "verify": "debounce",
-    "cost_per_check": 0.0015,
     "skip_if_empty": [
      "contact"
     ],
@@ -81,7 +83,12 @@
     ],
     "workers": 1
    },
-   "files": {}
+   "files": {},
+   "credits": {
+    "DeBounce": 4,
+    "Icypeas": 1,
+    "Hunter": 1
+   }
   },
   {
    "name": "research",
@@ -94,7 +101,8 @@
     "prompt": "Read {{website}} and find one recent, specific fact about {{company}} that affects its sales. One line. Answer SKIP if there is none.",
     "workers": 1
    },
-   "files": {}
+   "files": {},
+   "credits": {}
   },
   {
    "name": "opener",
@@ -107,7 +115,8 @@
     "prompt": "Write one or two sentences to {{contact}} at {{company}}, based on {{research}}. Give them a reason to reply. Never explain their own business to them.",
     "workers": 1
    },
-   "files": {}
+   "files": {},
+   "credits": {}
   },
   {
    "name": "copy_check",
@@ -120,7 +129,8 @@
      "hope this email finds you"
     ]
    },
-   "files": {}
+   "files": {},
+   "credits": {}
   }
  ],
  "types": {

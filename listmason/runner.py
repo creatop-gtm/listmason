@@ -20,8 +20,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import quote, quote_plus
 
-from . import __version__, review, table as tables
-from .cache import Cache, cell_key
+from . import __version__, credits, review, table as tables
+from .cache import Cache, cell_key, old_key
 from .columns.base import EMPTY, ERROR, OK, SKIPPED, Context, Result
 from .spec import Spec, output_names
 from .template import ENV_PREFIX, Resolver, references, render
@@ -92,6 +92,8 @@ class ColumnStats:
     truncated: int = 0
     cost_usd: float = 0.0       # charged in this run
     list_cost_usd: float = 0.0  # what these cells cost with a cold cache
+    credits: dict = field(default_factory=dict)       # used in this run, by provider
+    list_credits: dict = field(default_factory=dict)  # what these cells use with a cold cache
     errors: Counter = field(default_factory=Counter)
     flags: Counter = field(default_factory=Counter)  # from Result.meta["flags"]
 
@@ -114,6 +116,7 @@ class ColumnStats:
             "reviewed": self.reviewed,
             "fill_rate": round(self.ok / rows, 3) if rows else 0.0,
             "cost_usd": round(self.cost_usd, 6),
+            "credits": credits.tidy(self.credits),
             "failing": self.failing,
             "flags": [{"flag": f, "count": n} for f, n in self.flags.most_common()],
             "top_errors": [{"error": e, "count": n} for e, n in self.errors.most_common(5)],
@@ -199,7 +202,11 @@ def execute(
     only_rows: list[int] | None = None,
     stop: Path | None = None,
     started_by: str = "agent",
+    credit_limits: dict | None = None,
 ) -> dict:
+    # Where the run stops in each provider's credits: the table's own limits unless the caller has the full set.
+    limits = dict(spec.credit_limits if credit_limits is None else credit_limits)
+    names_of = {p: credits.name(p) for p in credits.most_per_row(spec.columns, registry)}
     refresh = refresh or set()
     feed = _Live(live)
     if stop is not None:
@@ -228,11 +235,16 @@ def execute(
     count = len(values)
     feed.write({"event": "start", "mode": mode, "spec": spec.name, "by": started_by,
                 "started": started.timestamp(), "max_usd": spec.max_usd,
+                "credit_limits": {p: n for p, n in limits.items() if p in names_of}, "credit_names": names_of,
                 "columns": [{"name": c["name"], "type": c["type"]} for c in spec.columns],
                 "rows": [{"row": table.line(picked[i]), "inputs": values[i]} for i in range(count)]})
 
     lock = threading.Lock()
+    room = threading.Condition(lock)  # told whenever a lookup ends, for those waiting for its credits
     spent = 0.0
+    used: dict[str, float] = {}  # credits, by provider
+    held: dict[str, float] = {}  # what the lookups going on now could still use
+    stopped_at = "usd"  # or the provider whose limit stopped the run
     stopped = False
     why_stopped = "cost cap reached"
     cells: list[dict] = []
@@ -254,6 +266,7 @@ def execute(
             paid = float(module.estimate(column, 1, ctx)) > 0
         except Exception:
             paid = True  # if we cannot tell, hold it to the cap
+        need = credits.most(column, registry)
 
         def lookup(row: dict, ref: str, for_key: bool) -> str | None:
             if ref.startswith(ENV_PREFIX):
@@ -270,6 +283,7 @@ def execute(
         # once, however many rows and workers there are.
         plan: list[Result | str] = []
         first_row: dict[str, int] = {}
+        before: dict[str, str | None] = {}  # where a cell was kept while its price was in its key
         for i, row in enumerate(values):
             empty_input = next((ref for ref in column.get("skip_if_empty", [])
                                 if not (row.get(resolver.resolve(ref)) or "").strip()), None)
@@ -296,7 +310,9 @@ def execute(
                 continue
             if has_batch:
                 rendered.append(render(column, lambda r, row=row: lookup(row, r, False)))
-            key = cell_key(column["type"], render(column, lambda r, row=row: lookup(row, r, True)))
+            asked = render(column, lambda r, row=row: lookup(row, r, True))
+            key = cell_key(column["type"], asked)
+            before[key] = old_key(column["type"], asked)
             if not cache_on:
                 key = f"{key}:{i}"  # cache = false means every row really is computed
             plan.append(key)
@@ -309,8 +325,8 @@ def execute(
             else:
                 feed.cell(column["name"], [table.line(picked[i])], step, False)
 
-        def compute(key: str, column=column, module=module, paid=paid) -> tuple[Result, bool]:
-            result, cached = _compute(key, column, module, paid)
+        def compute(key: str, column=column, module=module, paid=paid, need=need, before=before) -> tuple[Result, bool]:
+            result, cached = _compute(key, column, module, paid, need, before.get(key))
             feed.cell(column["name"], rows_of.get(key, []), result, cached)
             return result, cached
 
@@ -368,21 +384,41 @@ def execute(
                 feed.cell(column["name"], rows_of.get(key, []), result, False)
             return done
 
-        def _compute(key: str, column, module, paid) -> tuple[Result, bool]:
-            nonlocal spent, stopped, why_stopped
+        def _compute(key: str, column, module, paid, need, older) -> tuple[Result, bool]:
+            nonlocal spent, stopped, why_stopped, stopped_at
             if stop is not None and not stopped and stop.exists():
                 stopped, why_stopped = True, STOP_ASKED
             if stopped and why_stopped == STOP_ASKED:
                 return Result(status=NOT_RUN, error=STOP_ASKED), False
             row = values[first_row[key]]
             if read_cache:
-                hit = cache.get(key, cache_days)
+                hit = cache.get(key, cache_days) or (cache.get(older, cache_days) if older else None)
                 if hit is not None:
-                    return hit, True
+                    return credits.recount(column, hit, registry), True
+            need = {p: n for p, n in need.items() if p in limits}
+            if need:
+                # Its credits are set aside before the lookup, so the run never passes a limit.
+                # Near one, a lookup waits for those going on: most of them will find nothing.
+                with room:
+                    while True:
+                        if stopped:
+                            return Result(status=NOT_RUN, error=why_stopped), False
+                        full = next((p for p, n in need.items() if used.get(p, 0) + n > limits[p] + 1e-9), None)
+                        if full:
+                            stopped, stopped_at = True, full
+                            why_stopped = f"{names_of[full]} credit limit reached"
+                            room.notify_all()
+                            return Result(status=NOT_RUN, error=why_stopped), False
+                        if all(used.get(p, 0) + held.get(p, 0) + n <= limits[p] + 1e-9 for p, n in need.items()):
+                            credits.add(held, need)
+                            break
+                        room.wait()
             if paid:
                 with lock:
                     if spent >= spec.max_usd:
                         stopped = True
+                        credits.add(held, need, -1)
+                        room.notify_all()
                         return Result(status=NOT_RUN, error="cost cap reached"), False
             try:
                 result = module.run(render(column, lambda r: lookup(row, r, False)), ctx)
@@ -391,8 +427,11 @@ def execute(
             except Exception as exc:  # the contract says never raise; do not trust it
                 result = Result.fail(f"{type(exc).__name__}: {exc}")
             result = scrub_result(result, ctx)
-            with lock:
+            with room:
                 spent += result.cost_usd
+                credits.add(held, need, -1)
+                credits.add(used, credits.of(result))
+                room.notify_all()
             if cache_on:
                 cache.put(key, column["type"], result)
             return result, False
@@ -409,33 +448,35 @@ def execute(
                 computed.update(zip(rest, pool.map(compute, rest)))
 
         # (result, came from the cache or from another row, cost charged to this row)
-        results: list[tuple[Result, bool, float]] = []
+        results: list[tuple[Result, bool, float, dict]] = []
         for i, step in enumerate(plan):
             if isinstance(step, Result):
-                results.append((step, False, 0.0))
+                results.append((step, False, 0.0, {}))
                 continue
             result, from_cache = computed[step]
             owner = first_row[step] == i
             reused = from_cache or (not owner and result.status in (OK, EMPTY))
-            results.append((result, reused, result.cost_usd if owner and not from_cache else 0.0))
+            fresh = owner and not from_cache
+            results.append((result, reused, result.cost_usd if fresh else 0.0, credits.of(result) if fresh else {}))
             if owner:
                 stats.list_cost_usd += result.cost_usd
+                credits.add(stats.list_credits, credits.of(result))
 
         if has_batch and not stopped:
             # Rules that only show across rows. The type gets copies, so the
             # cached per-row results stay as they were computed.
             try:
-                revised = module.batch(rendered, [copy.deepcopy(r) for r, _, _ in results], ctx)
+                revised = module.batch(rendered, [copy.deepcopy(r) for r, *_ in results], ctx)
                 if not isinstance(revised, list) or len(revised) != count \
                         or not all(isinstance(r, Result) for r in revised):
                     raise TypeError("batch() must return one Result per row")
-                results = [(scrub_result(new, ctx), cached, charged)
-                           for new, (_, cached, charged) in zip(revised, results)]
+                results = [(scrub_result(new, ctx), *rest)
+                           for new, (_, *rest) in zip(revised, results)]
             except Exception as exc:  # per-row results still stand
                 stats.errors[f"batch check did not run: {type(exc).__name__}: {exc}"[:160]] += 1
                 say(f"  {stats.name}: batch check did not run ({type(exc).__name__}: {exc})")
 
-        for i, (result, cached, charged) in enumerate(results):
+        for i, (result, cached, charged, taken) in enumerate(results):
             row = values[i]
             entry = overrides.get(keys[picked[i]])
             if entry and not stopped:
@@ -449,6 +490,7 @@ def execute(
             status = result.status if result.status in (OK, EMPTY, SKIPPED, ERROR, NOT_RUN) else ERROR
             setattr(stats, status, getattr(stats, status) + 1)
             stats.cost_usd += charged
+            credits.add(stats.credits, taken)
             if cached:
                 stats.cached += 1
             if status == OK and isinstance(result.meta, dict) and result.meta.get("truncated"):
@@ -461,7 +503,7 @@ def execute(
             cell.pop("retryable", None)
             cell.pop("cacheable", None)
             cells.append({"key": keys[picked[i]], "row": table.line(picked[i]), "column": column["name"],
-                          "cached": cached, **cell, "status": status, "cost_usd": charged})
+                          "cached": cached, **cell, "status": status, "cost_usd": charged, "credits": taken})
 
         # The column as it will be written: after batch rules and the reviewer's
         # decisions, which can change what the live view showed a moment ago.
@@ -476,6 +518,7 @@ def execute(
             out_headers += names[1:] if repeats else names
         say(f"  {stats.name} ({stats.type}): {stats.ok} ok, {stats.empty} empty, {stats.skipped} skipped, "
             f"{stats.error} error, {stats.not_run} not run, {stats.cached} from cache, ${stats.cost_usd:.4f}"
+            + (f", {credits.text(credits.tidy(stats.credits))}" if stats.credits else "")
             + (f", {stats.truncated} CUT OFF at the token limit" if stats.truncated else ""))
 
     finished = datetime.now(timezone.utc)
@@ -504,6 +547,9 @@ def execute(
                                       if c.get("batch") is True else 1.0)
                    for s, c in zip(all_stats, spec.columns)]
     projected = sum(projections)
+    whole: dict = {}  # the credits the whole list would use with nothing cached
+    for s in all_stats:
+        credits.add(whole, s.list_credits, len(table.rows) / count if count else 0)
     failing = [s.name for s in all_stats if s.failing]
     summary = {
         "listmason": __version__,
@@ -528,6 +574,13 @@ def execute(
         "picked_rows": bool(only_rows),
         "cost_usd": round(spent, 6),
         "max_usd": spec.max_usd,
+        # Credits, by provider, never added together: used, where the run stops, what they are called.
+        "credits": credits.tidy(used),
+        "credit_limits": {p: n for p, n in limits.items() if p in names_of},
+        "credit_names": names_of,
+        "projected_full_credits": credits.tidy(whole),
+        # Which limit stopped the run: "usd", or a provider.
+        "stopped_at": stopped_at if stopped and why_stopped != STOP_ASKED else "",
         # What the whole list would cost with nothing cached, from this run's
         # per-row cost. The number to check against the cap before a full run.
         # A column with batch = true is projected at the batch price a full run pays.
@@ -550,7 +603,7 @@ def execute(
 
 def _live_cell(cell: dict) -> dict:
     return {"row": cell["row"], "value": cell.get("value", ""), "fields": cell.get("fields") or {},
-            "status": cell.get("status"), "cost": cell.get("cost_usd") or 0, "cached": bool(cell.get("cached")),
+            "status": cell.get("status"), "cost": cell.get("cost_usd") or 0, "credits": cell.get("credits") or {}, "cached": bool(cell.get("cached")),
             "error": cell.get("error", "")}
 
 
@@ -629,8 +682,8 @@ class _Live:
         if self._handle is None or not rows:
             return
         self.write({"event": "cell", "column": column, "rows": rows, "value": result.value,
-                    "fields": result.fields or {}, "status": result.status, "cost": result.cost_usd,
-                    "cached": cached, "error": result.error})
+                    "fields": result.fields or {}, "status": result.status, "cost": 0 if cached else result.cost_usd,
+                    "credits": {} if cached else credits.of(result), "cached": cached, "error": result.error})
 
     def close(self) -> None:
         if self._handle is not None:

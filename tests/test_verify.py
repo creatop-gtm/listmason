@@ -12,7 +12,7 @@ from pathlib import Path
 from unittest import mock
 from urllib.parse import parse_qs, urlparse
 
-from listmason import runner, spec as specs, table as tables
+from listmason import credits, runner, spec as specs, table as tables
 from listmason.cache import Cache
 from listmason.columns import verify
 from listmason.columns.base import ERROR, OK, SKIPPED, Context
@@ -99,7 +99,7 @@ class OneAddress(Base):
     def test_the_four_verdicts(self):
         for name in ("safe", "risky", "invalid", "unknown"):
             r = self.run_one(f"{name}@acme.com")
-            self.assertEqual((r.status, r.value, r.cost_usd), (OK, name, 0.001), name)
+            self.assertEqual((r.status, r.value, credits.of(r), r.cost_usd), (OK, name, {"debounce": 1}, 0.0), name)
         r = self.run_one("invalid@acme.com")
         self.assertEqual(r.fields, {"reason": "bounce+role", "role": "true", "free": "false", "did_you_mean": ""})
         self.assertEqual(self.run_one("risky@acme.com").fields["reason"], "accept_all")
@@ -113,13 +113,13 @@ class OneAddress(Base):
         self.assertEqual(self.run_one("  ").status, SKIPPED)
         for bad in ("not-an-email", "two@@signs.com", "spaces in@x.com", "nodot@localhost"):
             r = self.run_one(bad)
-            self.assertEqual((r.value, r.fields["reason"], r.cost_usd, r.source), ("invalid", "syntax", 0.0, "local"))
+            self.assertEqual((r.value, r.fields["reason"], credits.of(r), r.source), ("invalid", "syntax", {}, "local"))
         self.assertEqual(FakeDeBounce.calls, [])
 
     def test_a_rejection_dressed_as_an_answer_is_retried_not_stored(self):
         r = self.run_one("busy@acme.com")
         self.assertEqual((r.status, r.value, r.meta["attempts"]), (OK, "safe", 2))
-        self.assertEqual(r.cost_usd, 0.001)  # charged once, for the real answer
+        self.assertEqual(credits.of(r), {"debounce": 1})  # charged once, for the real answer
 
     def test_a_long_busy_spell_gets_its_own_retries(self):
         # Seven busy answers in a row: more than the ordinary three retries allow.
@@ -162,12 +162,14 @@ class OneAddress(Base):
         good = {"name": "v", "type": "verify", "email": "{{email}}", "cost_per_check": 0.001, "workers": 5}
         self.assertEqual(verify.validate(good, self.ctx), [])
         problems = verify.validate({"workers": 8, "append": True, "provider": "guess"}, Context())
-        for needle in ("email is required", "cost_per_check is required", "no API key", "unknown key 'append'",
+        for needle in ("email is required", "no API key", "unknown key 'append'",
                        "unknown provider"):
             self.assertTrue(any(needle in p for p in problems), needle)
         self.assertTrue(any("over debounce's limit of 5" in p
                             for p in verify.validate({**good, "workers": 8}, self.ctx)))
-        self.assertEqual(verify.estimate(good, 2000, self.ctx), 2.0)
+        self.assertEqual((verify.credits(good), verify.estimate(good, 2000, self.ctx)), ({"debounce": 1}, 0.0))
+        del good["cost_per_check"]  # an older spec's price is allowed, and not needed
+        self.assertEqual(verify.validate(good, self.ctx), [])
 
 
 class InARun(Base):
@@ -212,7 +214,7 @@ only_if = { email_check = ["safe", "risky"], email_check_role = "false" }
                                                           "email_check_free", "email_check_did_you_mean"])
             # only safe and risky non-role rows reach the next column
             self.assertEqual([bool(r["note"]) for r in rows], [True, True, False, False, False])
-            self.assertAlmostEqual(summary["cost_usd"], 0.004)  # four calls; the malformed one was free
+            self.assertEqual((summary["credits"], summary["cost_usd"]), ({"debounce": 4}, 0.0))  # four calls; the malformed one was free
             self.assertEqual(len(FakeDeBounce.calls), 4)
             cells = [json.loads(line) for line in (Path(summary["out_dir"]) / "cells.jsonl").read_text(encoding="utf-8").splitlines()]
             skipped = [c["error"] for c in cells if c["column"] == "note" and c["status"] == "skipped"]
@@ -221,7 +223,7 @@ only_if = { email_check = ["safe", "risky"], email_check_role = "false" }
             summary, rows = self.go(tmp, cache, emails)
             self.assertEqual(len(FakeDeBounce.calls), 5)          # only unknown@ was asked again
             self.assertEqual(FakeDeBounce.calls[-1]["email"], ["unknown@d.com"])
-            self.assertAlmostEqual(summary["cost_usd"], 0.001)
+            self.assertEqual(summary["credits"], {"debounce": 1})
             for path in list(Path(summary["out_dir"]).iterdir()) + [tmp / "cache.sqlite"]:
                 self.assertNotIn(KEY.encode(), path.read_bytes(), path.name)
             cache.close()

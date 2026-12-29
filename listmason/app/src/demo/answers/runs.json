@@ -9,12 +9,23 @@
    "started": "2026-12-21T18:14:40+00:00",
    "rows_processed": 5,
    "rows_in_list": 16,
-   "cost_usd": 0.0136,
-   "projected_full_cost_usd": 0.0435,
+   "cost_usd": 0.0091,
+   "projected_full_cost_usd": 0.0291,
    "max_usd": 1.0,
    "spec_hash": "c4c69421c47592c5",
    "duplicates_left_out": 0,
-   "dedupe": []
+   "dedupe": [],
+   "credits": {
+    "debounce": 3,
+    "hunter": 1
+   },
+   "credit_names": {
+    "debounce": "DeBounce",
+    "icypeas": "Icypeas",
+    "hunter": "Hunter"
+   },
+   "credit_limits": {},
+   "stopped_at": ""
   },
   "list": "plastics-makers.csv",
   "inputs": [
@@ -73,8 +84,10 @@
        "error": "The site did not answer after three tries",
        "count": 1
       }
-     ]
-    }
+     ],
+     "credits": {}
+    },
+    "pricing": ""
    },
    {
     "name": "good_fit",
@@ -105,8 +118,10 @@
      "cost_usd": 0.0016,
      "failing": false,
      "flags": [],
-     "top_errors": []
-    }
+     "top_errors": [],
+     "credits": {}
+    },
+    "pricing": ""
    },
    {
     "name": "contact",
@@ -142,8 +157,10 @@
      "cost_usd": 0.0,
      "failing": false,
      "flags": [],
-     "top_errors": []
-    }
+     "top_errors": [],
+     "credits": {}
+    },
+    "pricing": "plan"
    },
    {
     "name": "work_email",
@@ -164,7 +181,6 @@
       "hunter.email"
      ],
      "verify": "debounce",
-     "cost_per_check": 0.0015,
      "skip_if_empty": [
       "contact"
      ],
@@ -186,11 +202,16 @@
      "truncated": 0,
      "reviewed": 0,
      "fill_rate": 0.6,
-     "cost_usd": 0.0045,
+     "cost_usd": 0.0,
      "failing": false,
      "flags": [],
-     "top_errors": []
-    }
+     "top_errors": [],
+     "credits": {
+      "debounce": 3,
+      "hunter": 1
+     }
+    },
+    "pricing": "credits"
    },
    {
     "name": "research",
@@ -221,8 +242,10 @@
      "cost_usd": 0.0033,
      "failing": false,
      "flags": [],
-     "top_errors": []
-    }
+     "top_errors": [],
+     "credits": {}
+    },
+    "pricing": ""
    },
    {
     "name": "opener",
@@ -253,8 +276,10 @@
      "cost_usd": 0.0042,
      "failing": false,
      "flags": [],
-     "top_errors": []
-    }
+     "top_errors": [],
+     "credits": {}
+    },
+    "pricing": ""
    },
    {
     "name": "copy_check",
@@ -290,8 +315,10 @@
        "count": 1
       }
      ],
-     "top_errors": []
-    }
+     "top_errors": [],
+     "credits": {}
+    },
+    "pricing": ""
    }
   ],
   "edit_column": "copy_check",
@@ -331,7 +358,8 @@
       "chars": 1581,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "good_fit": {
       "value": "Yes",
@@ -347,7 +375,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "contact": {
       "value": "Ana Ferrer",
@@ -367,7 +396,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "work_email": {
       "value": "ana@norvale.example",
@@ -380,7 +410,7 @@
       "status": "ok",
       "error": "",
       "source": "blitz",
-      "cost": 0.0015,
+      "cost": 0.0,
       "cached": false,
       "tokens_in": null,
       "tokens_out": null,
@@ -390,7 +420,10 @@
       "reviewed": false,
       "tried": [
        "Blitz: safe"
-      ]
+      ],
+      "credits": {
+       "debounce": 1
+      }
      },
      "research": {
       "value": "Opened a second clean room for medical parts this autumn",
@@ -406,7 +439,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "opener": {
       "value": "Saw the second clean room went live this autumn. Filling it usually means new buyers, not more from the old ones.",
@@ -422,7 +456,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "copy_check": {
       "value": "Saw the second clean room went live this autumn. Filling it usually means new buyers, not more from the old ones.",
@@ -441,7 +476,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      }
     },
     "decision": "",
@@ -483,7 +519,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "good_fit": {
       "value": "",
@@ -499,7 +536,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "contact": {
       "value": "",
@@ -515,7 +553,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "work_email": {
       "value": "",
@@ -523,7 +562,7 @@
       "status": "skipped",
       "error": "contact is empty",
       "source": "",
-      "cost": 0,
+      "cost": 0.0,
       "cached": false,
       "tokens_in": null,
       "tokens_out": null,
@@ -531,7 +570,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "research": {
       "value": "",
@@ -547,7 +587,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "opener": {
       "value": "",
@@ -563,7 +604,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "copy_check": {
       "value": "",
@@ -579,7 +621,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      }
     },
     "decision": "",
@@ -621,7 +664,8 @@
       "chars": 1209,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "good_fit": {
       "value": "Yes",
@@ -637,7 +681,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "contact": {
       "value": "Owen Pryce",
@@ -657,7 +702,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "work_email": {
       "value": "owen@brackley.example",
@@ -670,7 +716,7 @@
       "status": "ok",
       "error": "",
       "source": "moltsets",
-      "cost": 0.0015,
+      "cost": 0.0,
       "cached": false,
       "tokens_in": null,
       "tokens_out": null,
@@ -681,7 +727,10 @@
       "tried": [
        "Blitz: none",
        "Moltsets: safe"
-      ]
+      ],
+      "credits": {
+       "debounce": 1
+      }
      },
      "research": {
       "value": "Sells online and through three distributors",
@@ -697,7 +746,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "opener": {
       "value": "Three distributors and a web shop, but no direct accounts listed. Is that on purpose?",
@@ -713,7 +763,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "copy_check": {
       "value": "Three distributors and a web shop, but no direct accounts listed. Is that on purpose?",
@@ -732,7 +783,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      }
     },
     "decision": "",
@@ -774,7 +826,8 @@
       "chars": 1364,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "good_fit": {
       "value": "Yes",
@@ -790,7 +843,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "contact": {
       "value": "Karl Weiss",
@@ -810,7 +864,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "work_email": {
       "value": "karl@dunmere.example",
@@ -823,7 +878,7 @@
       "status": "ok",
       "error": "",
       "source": "hunter",
-      "cost": 0.0015,
+      "cost": 0.0,
       "cached": false,
       "tokens_in": null,
       "tokens_out": null,
@@ -836,7 +891,11 @@
        "Moltsets: none",
        "Icypeas: none",
        "Hunter: safe"
-      ]
+      ],
+      "credits": {
+       "hunter": 1,
+       "debounce": 1
+      }
      },
      "research": {
       "value": "Published its first recycled content report",
@@ -852,7 +911,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "opener": {
       "value": "I hope this email finds you well! Your report is truly game-changing for the industry.",
@@ -868,7 +928,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "copy_check": {
       "value": "",
@@ -887,7 +948,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      }
     },
     "decision": "",
@@ -929,7 +991,8 @@
       "chars": 837,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "good_fit": {
       "value": "No",
@@ -945,7 +1008,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "contact": {
       "value": "",
@@ -961,7 +1025,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "work_email": {
       "value": "",
@@ -969,7 +1034,7 @@
       "status": "skipped",
       "error": "contact is empty",
       "source": "",
-      "cost": 0,
+      "cost": 0.0,
       "cached": false,
       "tokens_in": null,
       "tokens_out": null,
@@ -977,7 +1042,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "research": {
       "value": "",
@@ -993,7 +1059,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "opener": {
       "value": "",
@@ -1009,7 +1076,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "copy_check": {
       "value": "",
@@ -1025,7 +1093,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      }
     },
     "decision": "",
@@ -1044,12 +1113,28 @@
    "started": "2026-12-21T18:16:03+00:00",
    "rows_processed": 16,
    "rows_in_list": 16,
-   "cost_usd": 0.0511,
-   "projected_full_cost_usd": 0.0511,
+   "cost_usd": 0.0346,
+   "projected_full_cost_usd": 0.0346,
    "max_usd": 1.0,
    "spec_hash": "c4c69421c47592c5",
    "duplicates_left_out": 0,
-   "dedupe": []
+   "dedupe": [],
+   "credits": {
+    "debounce": 11,
+    "icypeas": 2,
+    "hunter": 1
+   },
+   "credit_names": {
+    "debounce": "DeBounce",
+    "icypeas": "Icypeas",
+    "hunter": "Hunter"
+   },
+   "credit_limits": {
+    "debounce": 50,
+    "icypeas": 10,
+    "hunter": 14
+   },
+   "stopped_at": ""
   },
   "list": "plastics-makers.csv",
   "inputs": [
@@ -1108,8 +1193,10 @@
        "error": "The site did not answer after three tries",
        "count": 1
       }
-     ]
-    }
+     ],
+     "credits": {}
+    },
+    "pricing": ""
    },
    {
     "name": "good_fit",
@@ -1140,8 +1227,10 @@
      "cost_usd": 0.006,
      "failing": false,
      "flags": [],
-     "top_errors": []
-    }
+     "top_errors": [],
+     "credits": {}
+    },
+    "pricing": ""
    },
    {
     "name": "contact",
@@ -1177,8 +1266,10 @@
      "cost_usd": 0.0,
      "failing": false,
      "flags": [],
-     "top_errors": []
-    }
+     "top_errors": [],
+     "credits": {}
+    },
+    "pricing": "plan"
    },
    {
     "name": "work_email",
@@ -1199,7 +1290,6 @@
       "hunter.email"
      ],
      "verify": "debounce",
-     "cost_per_check": 0.0015,
      "skip_if_empty": [
       "contact"
      ],
@@ -1221,11 +1311,17 @@
      "truncated": 0,
      "reviewed": 0,
      "fill_rate": 0.688,
-     "cost_usd": 0.0165,
+     "cost_usd": 0.0,
      "failing": false,
      "flags": [],
-     "top_errors": []
-    }
+     "top_errors": [],
+     "credits": {
+      "debounce": 11,
+      "icypeas": 2,
+      "hunter": 1
+     }
+    },
+    "pricing": "credits"
    },
    {
     "name": "research",
@@ -1256,8 +1352,10 @@
      "cost_usd": 0.0132,
      "failing": false,
      "flags": [],
-     "top_errors": []
-    }
+     "top_errors": [],
+     "credits": {}
+    },
+    "pricing": ""
    },
    {
     "name": "opener",
@@ -1288,8 +1386,10 @@
      "cost_usd": 0.0154,
      "failing": false,
      "flags": [],
-     "top_errors": []
-    }
+     "top_errors": [],
+     "credits": {}
+    },
+    "pricing": ""
    },
    {
     "name": "copy_check",
@@ -1325,8 +1425,10 @@
        "count": 1
       }
      ],
-     "top_errors": []
-    }
+     "top_errors": [],
+     "credits": {}
+    },
+    "pricing": ""
    }
   ],
   "edit_column": "copy_check",
@@ -1366,7 +1468,8 @@
       "chars": 1581,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "good_fit": {
       "value": "Yes",
@@ -1382,7 +1485,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "contact": {
       "value": "Ana Ferrer",
@@ -1402,7 +1506,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "work_email": {
       "value": "ana@norvale.example",
@@ -1415,7 +1520,7 @@
       "status": "ok",
       "error": "",
       "source": "blitz",
-      "cost": 0.0015,
+      "cost": 0.0,
       "cached": false,
       "tokens_in": null,
       "tokens_out": null,
@@ -1425,7 +1530,10 @@
       "reviewed": false,
       "tried": [
        "Blitz: safe"
-      ]
+      ],
+      "credits": {
+       "debounce": 1
+      }
      },
      "research": {
       "value": "Opened a second clean room for medical parts this autumn",
@@ -1441,7 +1549,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "opener": {
       "value": "Saw the second clean room went live this autumn. Filling it usually means new buyers, not more from the old ones.",
@@ -1457,7 +1566,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "copy_check": {
       "value": "Saw the second clean room went live this autumn. Filling it usually means new buyers, not more from the old ones.",
@@ -1476,7 +1586,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      }
     },
     "decision": "",
@@ -1518,7 +1629,8 @@
       "chars": 1178,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "good_fit": {
       "value": "No",
@@ -1534,7 +1646,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "contact": {
       "value": "",
@@ -1550,7 +1663,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "work_email": {
       "value": "",
@@ -1558,7 +1672,7 @@
       "status": "skipped",
       "error": "contact is empty",
       "source": "",
-      "cost": 0,
+      "cost": 0.0,
       "cached": false,
       "tokens_in": null,
       "tokens_out": null,
@@ -1566,7 +1680,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "research": {
       "value": "",
@@ -1582,7 +1697,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "opener": {
       "value": "",
@@ -1598,7 +1714,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "copy_check": {
       "value": "",
@@ -1614,7 +1731,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      }
     },
     "decision": "",
@@ -1656,7 +1774,8 @@
       "chars": 1395,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "good_fit": {
       "value": "Yes",
@@ -1672,7 +1791,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "contact": {
       "value": "Tom Adair",
@@ -1692,7 +1812,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "work_email": {
       "value": "tom@rivertonmold.example",
@@ -1705,7 +1826,7 @@
       "status": "ok",
       "error": "",
       "source": "moltsets",
-      "cost": 0.0015,
+      "cost": 0.0,
       "cached": false,
       "tokens_in": null,
       "tokens_out": null,
@@ -1716,7 +1837,10 @@
       "tried": [
        "Blitz: none",
        "Moltsets: safe"
-      ]
+      ],
+      "credits": {
+       "debounce": 1
+      }
      },
      "research": {
       "value": "Hiring its first two sales reps in Ohio",
@@ -1732,7 +1856,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "opener": {
       "value": "Your first two sales hires in Ohio will need a list to call in week one. We could have it ready before they start.",
@@ -1748,7 +1873,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "copy_check": {
       "value": "Your first two sales hires in Ohio will need a list to call in week one. We could have it ready before they start.",
@@ -1767,7 +1893,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      }
     },
     "decision": "approve",
@@ -1809,7 +1936,8 @@
       "chars": 1457,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "good_fit": {
       "value": "Yes",
@@ -1825,7 +1953,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "contact": {
       "value": "Priya Nair",
@@ -1845,7 +1974,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "work_email": {
       "value": "priya@calderpack.example",
@@ -1858,7 +1988,7 @@
       "status": "ok",
       "error": "",
       "source": "blitz",
-      "cost": 0.0015,
+      "cost": 0.0,
       "cached": false,
       "tokens_in": null,
       "tokens_out": null,
@@ -1868,7 +1998,10 @@
       "reviewed": false,
       "tried": [
        "Blitz: risky"
-      ]
+      ],
+      "credits": {
+       "debounce": 1
+      }
      },
      "research": {
       "value": "Moved from bakeries into ready meals",
@@ -1884,7 +2017,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "opener": {
       "value": "Ready meals is a different buyer from bakeries. Happy to share who we would write to first.",
@@ -1900,7 +2034,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "copy_check": {
       "value": "Ready meals is a different buyer from bakeries. Happy to share who we would write to first.",
@@ -1919,7 +2054,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      }
     },
     "decision": "reject",
@@ -1961,7 +2097,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "good_fit": {
       "value": "",
@@ -1977,7 +2114,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "contact": {
       "value": "",
@@ -1993,7 +2131,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "work_email": {
       "value": "",
@@ -2001,7 +2140,7 @@
       "status": "skipped",
       "error": "contact is empty",
       "source": "",
-      "cost": 0,
+      "cost": 0.0,
       "cached": false,
       "tokens_in": null,
       "tokens_out": null,
@@ -2009,7 +2148,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "research": {
       "value": "",
@@ -2025,7 +2165,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "opener": {
       "value": "",
@@ -2041,7 +2182,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "copy_check": {
       "value": "",
@@ -2057,7 +2199,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      }
     },
     "decision": "",
@@ -2099,7 +2242,8 @@
       "chars": 1302,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "good_fit": {
       "value": "Yes",
@@ -2115,7 +2259,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "contact": {
       "value": "Lena Brandt",
@@ -2135,7 +2280,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "work_email": {
       "value": "lena@hartwell.example",
@@ -2148,7 +2294,7 @@
       "status": "ok",
       "error": "",
       "source": "icypeas",
-      "cost": 0.0015,
+      "cost": 0.0,
       "cached": false,
       "tokens_in": null,
       "tokens_out": null,
@@ -2160,7 +2306,11 @@
        "Blitz: none",
        "Moltsets: none",
        "Icypeas: safe"
-      ]
+      ],
+      "credits": {
+       "icypeas": 1,
+       "debounce": 1
+      }
      },
      "research": {
       "value": "Added a second extrusion line in Leeds",
@@ -2176,7 +2326,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "opener": {
       "value": "A second line in Leeds is a lot of new capacity to sell. Is that already spoken for?",
@@ -2192,7 +2343,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "copy_check": {
       "value": "A second line in Leeds is a lot of new capacity to sell. Is that already spoken for?",
@@ -2211,7 +2363,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      }
     },
     "decision": "",
@@ -2253,7 +2406,8 @@
       "chars": 1426,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "good_fit": {
       "value": "Yes",
@@ -2269,7 +2423,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "contact": {
       "value": "Marc Oduya",
@@ -2289,7 +2444,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "work_email": {
       "value": "marc@fenmoor.example",
@@ -2302,7 +2458,7 @@
       "status": "ok",
       "error": "",
       "source": "blitz",
-      "cost": 0.0015,
+      "cost": 0.0,
       "cached": false,
       "tokens_in": null,
       "tokens_out": null,
@@ -2312,7 +2468,10 @@
       "reviewed": false,
       "tried": [
        "Blitz: safe"
-      ]
+      ],
+      "credits": {
+       "debounce": 1
+      }
      },
      "research": {
       "value": "Won a supermarket own-label contract",
@@ -2328,7 +2487,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "opener": {
       "value": "Congratulations on the own-label win. Most suppliers we know follow one of those with two more like it.",
@@ -2344,7 +2504,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "copy_check": {
       "value": "Congratulations on the own-label win. Most suppliers we know follow one of those with two more like it.",
@@ -2363,7 +2524,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      }
     },
     "decision": "",
@@ -2405,7 +2567,8 @@
       "chars": 1457,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "good_fit": {
       "value": "Yes",
@@ -2421,7 +2584,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "contact": {
       "value": "Ines Duarte",
@@ -2441,7 +2605,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "work_email": {
       "value": "",
@@ -2451,7 +2616,7 @@
       "status": "empty",
       "error": "",
       "source": "4 providers",
-      "cost": 0,
+      "cost": 0.0,
       "cached": false,
       "tokens_in": null,
       "tokens_out": null,
@@ -2464,7 +2629,8 @@
        "Moltsets: none",
        "Icypeas: none",
        "Hunter: none"
-      ]
+      ],
+      "credits": {}
      },
      "research": {
       "value": "Lists only two car makers as customers",
@@ -2480,7 +2646,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "opener": {
       "value": "",
@@ -2496,7 +2663,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "copy_check": {
       "value": "",
@@ -2512,7 +2680,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      }
     },
     "decision": "",
@@ -2554,7 +2723,8 @@
       "chars": 1209,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "good_fit": {
       "value": "Yes",
@@ -2570,7 +2740,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "contact": {
       "value": "Owen Pryce",
@@ -2590,7 +2761,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "work_email": {
       "value": "owen@brackley.example",
@@ -2603,7 +2775,7 @@
       "status": "ok",
       "error": "",
       "source": "moltsets",
-      "cost": 0.0015,
+      "cost": 0.0,
       "cached": false,
       "tokens_in": null,
       "tokens_out": null,
@@ -2614,7 +2786,10 @@
       "tried": [
        "Blitz: none",
        "Moltsets: safe"
-      ]
+      ],
+      "credits": {
+       "debounce": 1
+      }
      },
      "research": {
       "value": "Sells online and through three distributors",
@@ -2630,7 +2805,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "opener": {
       "value": "Three distributors and a web shop, but no direct accounts listed. Is that on purpose?",
@@ -2646,7 +2822,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "copy_check": {
       "value": "Three distributors and a web shop, but no direct accounts listed. Is that on purpose?",
@@ -2665,7 +2842,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      }
     },
     "decision": "",
@@ -2707,7 +2885,8 @@
       "chars": 1240,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "good_fit": {
       "value": "No",
@@ -2723,7 +2902,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "contact": {
       "value": "",
@@ -2739,7 +2919,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "work_email": {
       "value": "",
@@ -2747,7 +2928,7 @@
       "status": "skipped",
       "error": "contact is empty",
       "source": "",
-      "cost": 0,
+      "cost": 0.0,
       "cached": false,
       "tokens_in": null,
       "tokens_out": null,
@@ -2755,7 +2936,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "research": {
       "value": "",
@@ -2771,7 +2953,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "opener": {
       "value": "",
@@ -2787,7 +2970,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "copy_check": {
       "value": "",
@@ -2803,7 +2987,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      }
     },
     "decision": "",
@@ -2845,7 +3030,8 @@
       "chars": 1147,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "good_fit": {
       "value": "Yes",
@@ -2861,7 +3047,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "contact": {
       "value": "Sofia Lindqvist",
@@ -2881,7 +3068,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "work_email": {
       "value": "sofia@kestrelm.example",
@@ -2894,7 +3082,7 @@
       "status": "ok",
       "error": "",
       "source": "blitz",
-      "cost": 0.0015,
+      "cost": 0.0,
       "cached": false,
       "tokens_in": null,
       "tokens_out": null,
@@ -2904,7 +3092,10 @@
       "reviewed": false,
       "tried": [
        "Blitz: safe"
-      ]
+      ],
+      "credits": {
+       "debounce": 1
+      }
      },
      "research": {
       "value": "Exports to Norway and Denmark only",
@@ -2920,7 +3111,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "opener": {
       "value": "Norway and Denmark but not Sweden caught my eye. We can show you who buys tanks there.",
@@ -2936,7 +3128,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "copy_check": {
       "value": "Norway and Denmark but not Sweden caught my eye. We can show you who buys tanks there.",
@@ -2955,7 +3148,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      }
     },
     "decision": "",
@@ -2997,7 +3191,8 @@
       "chars": 1364,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "good_fit": {
       "value": "Yes",
@@ -3013,7 +3208,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "contact": {
       "value": "Karl Weiss",
@@ -3033,7 +3229,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "work_email": {
       "value": "karl@dunmere.example",
@@ -3046,7 +3243,7 @@
       "status": "ok",
       "error": "",
       "source": "hunter",
-      "cost": 0.0015,
+      "cost": 0.0,
       "cached": false,
       "tokens_in": null,
       "tokens_out": null,
@@ -3059,7 +3256,11 @@
        "Moltsets: none",
        "Icypeas: none",
        "Hunter: safe"
-      ]
+      ],
+      "credits": {
+       "hunter": 1,
+       "debounce": 1
+      }
      },
      "research": {
       "value": "Published its first recycled content report",
@@ -3075,7 +3276,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "opener": {
       "value": "I hope this email finds you well! Your report is truly game-changing for the industry.",
@@ -3091,7 +3293,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "copy_check": {
       "value": "",
@@ -3110,7 +3313,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      }
     },
     "decision": "",
@@ -3152,7 +3356,8 @@
       "chars": 1364,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "good_fit": {
       "value": "Yes",
@@ -3168,7 +3373,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "contact": {
       "value": "Maya Chen",
@@ -3188,7 +3394,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "work_email": {
       "value": "maya@alderfinch.example",
@@ -3201,7 +3408,7 @@
       "status": "ok",
       "error": "",
       "source": "blitz",
-      "cost": 0.0015,
+      "cost": 0.0,
       "cached": false,
       "tokens_in": null,
       "tokens_out": null,
@@ -3211,7 +3418,10 @@
       "reviewed": false,
       "tried": [
        "Blitz: safe"
-      ]
+      ],
+      "credits": {
+       "debounce": 1
+      }
      },
      "research": {
       "value": "Two hospital frameworks up for renewal in March",
@@ -3227,7 +3437,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "opener": {
       "value": "Two of your hospital frameworks renew in March. We could open a few new accounts before then.",
@@ -3243,7 +3454,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "copy_check": {
       "value": "Two of your hospital frameworks renew in March. We could open a few new accounts before then.",
@@ -3262,7 +3474,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      }
     },
     "decision": "",
@@ -3304,7 +3517,8 @@
       "chars": 1457,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "good_fit": {
       "value": "Yes",
@@ -3320,7 +3534,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "contact": {
       "value": "Jon Aske",
@@ -3340,7 +3555,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "work_email": {
       "value": "jon@pellworth.example",
@@ -3353,7 +3569,7 @@
       "status": "ok",
       "error": "",
       "source": "icypeas",
-      "cost": 0.0015,
+      "cost": 0.0,
       "cached": false,
       "tokens_in": null,
       "tokens_out": null,
@@ -3365,7 +3581,11 @@
        "Blitz: none",
        "Moltsets: none",
        "Icypeas: safe"
-      ]
+      ],
+      "credits": {
+       "icypeas": 1,
+       "debounce": 1
+      }
      },
      "research": {
       "value": "Seasonal: most orders land before April",
@@ -3381,7 +3601,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "opener": {
       "value": "If most orders land before April, now is when new garden brands choose a moulder. Worth a look?",
@@ -3397,7 +3618,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "copy_check": {
       "value": "If most orders land before April, now is when new garden brands choose a moulder. Worth a look?",
@@ -3416,7 +3638,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      }
     },
     "decision": "",
@@ -3458,7 +3681,8 @@
       "chars": 1116,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "good_fit": {
       "value": "Yes",
@@ -3474,7 +3698,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "contact": {
       "value": "Elin Berg",
@@ -3494,7 +3719,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "work_email": {
       "value": "elin@marlowtubs.example",
@@ -3507,7 +3733,7 @@
       "status": "ok",
       "error": "",
       "source": "blitz",
-      "cost": 0.0015,
+      "cost": 0.0,
       "cached": false,
       "tokens_in": null,
       "tokens_out": null,
@@ -3517,7 +3743,10 @@
       "reviewed": false,
       "tried": [
        "Blitz: safe"
-      ]
+      ],
+      "credits": {
+       "debounce": 1
+      }
      },
      "research": {
       "value": "Took over a dairy tub line from a rival in May",
@@ -3533,7 +3762,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "opener": {
       "value": "The tub line you took over in May came with someone else's customers. Have they all stayed?",
@@ -3549,7 +3779,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "copy_check": {
       "value": "The tub line you took over in May came with someone else's customers. Have they all stayed?",
@@ -3568,7 +3799,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      }
     },
     "decision": "",
@@ -3610,7 +3842,8 @@
       "chars": 837,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "good_fit": {
       "value": "No",
@@ -3626,7 +3859,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "contact": {
       "value": "",
@@ -3642,7 +3876,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "work_email": {
       "value": "",
@@ -3650,7 +3885,7 @@
       "status": "skipped",
       "error": "contact is empty",
       "source": "",
-      "cost": 0,
+      "cost": 0.0,
       "cached": false,
       "tokens_in": null,
       "tokens_out": null,
@@ -3658,7 +3893,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "research": {
       "value": "",
@@ -3674,7 +3910,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "opener": {
       "value": "",
@@ -3690,7 +3927,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      },
      "copy_check": {
       "value": "",
@@ -3706,7 +3944,8 @@
       "chars": null,
       "truncated": false,
       "reviewed": false,
-      "tried": null
+      "tried": null,
+      "credits": {}
      }
     },
     "decision": "",

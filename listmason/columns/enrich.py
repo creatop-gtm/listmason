@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import time
 
-from listmason import providers as P
+from listmason import credits as C, providers as P
 from listmason.columns import http
 from listmason.columns.base import RESERVED_KEYS, Context, Result
 
@@ -30,7 +30,8 @@ action         (required) one of that provider's actions, e.g. "work_email".
 key            the API key. Default: the provider's key_env (e.g. BLITZ_API_KEY) from the environment or .env.
 fields         table of output name to dotted path, added to (or replacing) the action's own outputs.
 value          dotted path for the value, replacing the action's own.
-cost_per_hit   USD per call that finds something, replacing the provider's. Plans billed per month are 0.
+cost_per_hit   USD per call that finds something, for a provider billed in dollars a call. A provider paid by
+               the credit ignores it: its credits are counted and held to a limit of their own.
 timeout        seconds per attempt, default 60.
 retries        retries on timeouts, 429, and 5xx, default 3.
 outputs        value, plus <column>_<field> for each of the action's fields. A miss is an empty cell, cached.
@@ -116,6 +117,9 @@ def validate(cfg: dict, ctx: Context) -> list[str]:
 
 
 def _cost(cfg: dict, provider: dict, act: dict) -> float:
+    """What a find costs in dollars. A provider paid by the credit costs none: its credits are counted."""
+    if C.by_credit(provider):
+        return 0.0
     for source in (cfg, act, provider):
         c = source.get("cost_per_hit")
         if isinstance(c, (int, float)) and not isinstance(c, bool):
@@ -129,6 +133,11 @@ def estimate(cfg: dict, n_rows: int, ctx: Context) -> float:
     except (P.ProviderError, OSError):
         return 0.0
     return _cost(cfg, provider, act) * max(n_rows, 0)
+
+
+def credits(cfg: dict) -> dict:
+    provider, _ = _resolve(cfg)
+    return {C.stem(provider): C.per_find(provider, str(cfg["action"]))}
 
 
 def _hit(value: str, expect) -> bool:
@@ -170,12 +179,21 @@ def _unwrapped(result: Result, value_path, fields: dict, found_path, cost: float
 
 def run(cfg: dict, ctx: Context) -> Result:
     try:
-        return _run(cfg, ctx)
+        provider, _ = _resolve(cfg)
+        if not C.by_credit(provider):
+            return _run(cfg, ctx)
+        # The same call decides what a find is worth, in credits instead of dollars.
+        each = C.per_find(provider, str(cfg["action"]))
+        result = _run(cfg, ctx, each)
+        used, result.cost_usd = result.cost_usd, 0.0
+        return C.put(result, {C.stem(provider): used})
+    except (P.ProviderError, OSError) as exc:
+        return Result.fail(str(exc), retryable=False)
     except Exception as exc:  # the contract: never raise
         return Result.fail(ctx.scrub(f"enrich failed: {type(exc).__name__}: {exc}")[:300], retryable=False)
 
 
-def _run(cfg: dict, ctx: Context) -> Result:
+def _run(cfg: dict, ctx: Context, each: float | None = None) -> Result:
     try:
         provider, act = _resolve(cfg)
     except (P.ProviderError, OSError) as exc:
@@ -230,7 +248,7 @@ def _run(cfg: dict, ctx: Context) -> Result:
     found_path = act.get("found", provider.get("found"))
     found_is = act.get("found_is", provider.get("found_is"))
     error_path = act.get("error", provider.get("error"))
-    cost = _cost(cfg, provider, act)
+    cost = _cost(cfg, provider, act) if each is None else each
     wanted = dict(fields)
     if found_path:
         wanted[FOUND_FIELD] = found_path

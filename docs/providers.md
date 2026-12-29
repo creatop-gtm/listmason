@@ -21,8 +21,9 @@ headers = { "x-api-key" = "{{key}}" }  # where the key goes
 rate_per_second = 10                   # optional: calls a second, per endpoint, across all workers
 max_workers = 10                       # optional: a spec asking for more is refused
 default_workers = 8                    # optional
-cost_per_hit = 0.0                     # USD per call that finds something; 0 for a monthly plan
+cost_per_hit = 0.0                     # USD per call that finds something, for one that charges in dollars; 0 otherwise
 pricing = "plan"                       # free, plan (monthly, nothing per call), or credits: orders a new waterfall
+credits_per_hit = 1                    # optional, with pricing = "credits": credits per find (or per check); 1 if left out
 billing = "..."                        # one sentence on how the provider charges
 found = "found"                        # optional: a dotted path that says whether the call found anything
 found_is = "ok"                        # optional: the value (or list of values) that means found
@@ -42,7 +43,9 @@ value = "email"                        # dotted path to the cell's value
 fields = { mx = "mx.0.host" }          # optional: extra outputs, written as <column>_<field>
 ```
 
-An action may set `found`, `found_is`, `error`, `miss_error`, and `cost_per_hit` of its own, which replace the provider's.
+An action may set `found`, `found_is`, `error`, `miss_error`, `cost_per_hit`, and `credits_per_hit` of its own, which replace the provider's.
+
+**Credits.** A provider with `pricing = "credits"` is counted in its own credits, never in dollars. A file of your own says its rate with `credits_per_hit`. The shipped providers' rates are in `listmason/credits.toml` instead, so correcting one leaves the provider file as it was: a changed provider file drops every answer remembered from it.
 
 **Templates** in a provider file are the provider's own: `{{key}}` is the API key and `{{linkedin_url}}` is the action's input of that name. A string that is only `{{titles:list}}` becomes a JSON list, split on commas, semicolons, and new lines; `{{count:int}}` becomes a number. `{{domain|company}}` is the first of the two that is not empty. Empty strings and lists are left out of the request, so an optional input the row does not have is never sent blank.
 
