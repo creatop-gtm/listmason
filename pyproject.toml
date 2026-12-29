@@ -1,6 +1,6 @@
 [project]
 name = "listmason"
-version = "0.1.0b2"
+version = "0.1.0b3"
 description = "An open source framework for AI agents to build outbound campaigns: research, enrich, verify, and write every row of a list. Alpha."
 requires-python = ">=3.11"
 license = { text = "MIT" }
@@ -21,4 +21,4 @@ build-backend = "setuptools.build_meta"
 include = ["listmason*"]
 
 [tool.setuptools.package-data]
-listmason = ["providers/*.toml", "pricing.toml", "review_page.html", "app/dist/*", "app/dist/assets/*"]
+listmason = ["providers/*.toml", "pricing.toml", "credits.toml", "review_page.html", "app/dist/*", "app/dist/assets/*"]

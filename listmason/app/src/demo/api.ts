@@ -47,6 +47,13 @@ let remembered = new Set(sampled);
 let play: Play | null = null;
 let goOn = ""; // the sample a go was given on
 let cap = fullFile.max_usd;
+let limits: Real.Credits = Object.fromEntries((fullFile as Real.FullPlan).credits!.map((c) => [c.provider, c.limit]));
+/** Each provider's credits on their own, over these cells or columns. */
+const used = (parts: { credits?: Real.Credits }[]) => {
+  const sum: Real.Credits = {};
+  for (const { credits } of parts) for (const [p, n] of Object.entries(credits ?? {})) sum[p] = Math.round(((sum[p] ?? 0) + n) * 100) / 100;
+  return sum;
+};
 
 const elapsed = (p: Play) => (p.stopped || Date.now()) - p.started;
 const landed = (p: Play) => p.beats.filter((b) => b.at <= elapsed(p));
@@ -60,7 +67,7 @@ function start(mode: Mode, rows: number[], picked: boolean, fromMemory: (row: nu
   if (play && !play.run) throw new Error("This table is running already");
   const beats = whole.steps.flatMap(({ name }) => whole.rows.filter((r) => rows.includes(r.row)).map((r): Beat & { slow: boolean } => {
     const cell = r.cells[name], cached = cell.status === "ok" && fromMemory(r.row, name);
-    return { row: r.row, column: name, cell: cached ? { ...cell, cached, cost: 0 } : cell, at: 0, slow: !cached && cell.status !== "skipped" };
+    return { row: r.row, column: name, cell: cached ? { ...cell, cached, cost: 0, credits: {} } : cell, at: 0, slow: !cached && cell.status !== "skipped" };
   }));
   const slow = beats.filter((b) => b.slow).length;
   const each = Math.min(14_000, Math.max(1_500, slow * 260)) / Math.max(1, slow);
@@ -81,7 +88,7 @@ function finish(p: Play) {
     for (const { name } of data.steps) {
       const cell = done.get(cellKey(r.row, name));
       if (cell) { r.cells[name] = copy(cell); continue; }
-      r.cells[name] = { ...r.cells[name], value: "", fields: {}, status: "not_run", error: "", source: "", cost: 0, cached: false, ms: null, chars: null, tried: null };
+      r.cells[name] = { ...r.cells[name], value: "", fields: {}, status: "not_run", error: "", source: "", cost: 0, credits: {}, cached: false, ms: null, chars: null, tried: null };
       for (const out of data.outputs) if (out === name || out.startsWith(`${name}_`)) r.inputs[out] = "";
     }
     return { ...r, decision: "", note: "", edited: null };
@@ -90,12 +97,13 @@ function finish(p: Play) {
     const cells = data.rows.map((r) => r.cells[step.name]);
     const count = (status: string) => cells.filter((c) => c.status === status).length;
     step.stats = { ...step.stats, ok: count("ok"), empty: count("empty"), skipped: count("skipped"), error: count("error"), not_run: count("not_run"),
-      cached: cells.filter((c) => c.cached).length, fill_rate: count("ok") / cells.length, cost_usd: cells.reduce((sum, c) => sum + c.cost, 0),
+      cached: cells.filter((c) => c.cached).length, fill_rate: count("ok") / cells.length, cost_usd: cells.reduce((sum, c) => sum + c.cost, 0), credits: used(cells),
       flags: (step.stats.flags ?? []).map(({ flag }) => ({ flag, count: cells.filter((c) => (c.fields.flags ?? "").includes(flag)).length })).filter((f) => f.count) };
   }
   const cost = data.steps.reduce((sum, s) => sum + (s.stats.cost_usd ?? 0), 0);
   const status = p.stopped ? "stopped" : "complete";
-  data.summary = { ...savedOf(p.mode).summary, status, started: now.toISOString(), rows_processed: data.rows.length, cost_usd: cost, max_usd: cap };
+  data.summary = { ...savedOf(p.mode).summary, status, started: now.toISOString(), rows_processed: data.rows.length, cost_usd: cost, max_usd: cap,
+    credits: used(data.steps.map((s) => s.stats)), credit_limits: p.mode === "run" ? limits : {} };
   runs[p.run] = data;
   const table = workspace.tables[0];
   table.runs.unshift({ id: p.run, mode: p.mode, status, started: data.summary.started, rows: data.rows.length, rows_in_list: data.summary.rows_in_list,
@@ -111,6 +119,7 @@ export const rerunCells: typeof Real.rerunCells = async (_table, rows, columns) 
 export const startFull: typeof Real.startFull = async (_table, body) => {
   if (body.go) goOn = latestSample().id;
   if (body.max_usd) cap = body.max_usd;
+  if (body.credits) limits = { ...limits, ...body.credits };
   return start("run", whole.rows.map((r) => r.row), false, (row, column) => remembered.has(cellKey(row, column)));
 };
 export const stopRun: typeof Real.stopRun = async () => {
@@ -130,6 +139,7 @@ export const getLive: typeof Real.getLive = async () => {
   return {
     columns, done: !!run, cells_done: done.length, total_cells: beats.length, total_rows: rows.length, max_usd: cap,
     cost: done.reduce((sum, b) => sum + b.cell.cost, 0),
+    credits: used(done.map((b) => b.cell)), credit_limits: play.mode === "run" ? limits : {}, credit_names: whole.summary.credit_names ?? {},
     column: done.length ? done[done.length - 1].column : columns[0].name,
     column_done: Object.fromEntries(columns.map((c) => [c.name, done.filter((b) => b.column === c.name).length])),
     rows: whole.rows.filter((r) => rows.includes(r.row)).map((r) => ({
@@ -190,7 +200,7 @@ const latestSample = () => workspace.tables[0].runs.find((r) => r.mode === "samp
 export const getFull: typeof Real.getFull = async () => {
   const { id, rows, cost_usd, started } = latestSample();
   const count = (d: string) => runs[id].rows.filter((r) => r.decision === d).length;
-  return { ...copy<Real.FullPlan>(fullFile), max_usd: cap, verdict: goOn === id ? "go" : null,
+  return { ...copy<Real.FullPlan>(fullFile), max_usd: cap, credits: (copy(fullFile) as Real.FullPlan).credits!.map((c) => ({ ...c, limit: limits[c.provider] })), verdict: goOn === id ? "go" : null,
     sample: { run: id, rows, cost_usd, started, approved: count("approve"), rejected: count("reject") } };
 };
 
@@ -213,7 +223,7 @@ export const sendPlan: typeof Real.sendPlan = async (_table, body) => {
   return { ...plan, rows: withEmail.length, without_email: rows.length - withEmail.length };
 };
 
-export const getUpdates: typeof Real.getUpdates = async () => ({ version: "0.1.0b2", on: false, failed: false, newer: "", url: "", welcome: false });
+export const getUpdates: typeof Real.getUpdates = async () => ({ version: "0.1.0b3", on: false, failed: false, newer: "", url: "", welcome: false });
 export const setWelcomed: typeof Real.setWelcomed = refuse;
 export const switchUpdates: typeof Real.switchUpdates = refuse;
 export const revealTable: typeof Real.revealTable = hush;

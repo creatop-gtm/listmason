@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
 
-from listmason import providers as P
+from listmason import credits, providers as P
 from listmason.columns import waterfall
 from listmason.columns.base import EMPTY, ERROR, OK, SKIPPED, Context
 
@@ -151,7 +151,7 @@ class WaterfallTests(unittest.TestCase):
     def test_a_miss_moves_on_and_name_is_built_from_first_and_last(self):
         r = waterfall.run(self.cfg(inputs={"linkedin_url": "https://www.linkedin.com/in/nobody",
                                            "first_name": "Bob", "last_name": "Lee", "domain": "acme.com"}), self.ctx)
-        self.assertEqual((r.value, r.fields["found_by"], r.cost_usd), ("bob@acme.com", "Two", 0.01))
+        self.assertEqual((r.value, r.fields["found_by"], credits.of(r)), ("bob@acme.com", "Two", {"two": 1}))
         self.assertEqual(r.fields["tried"], "One: none; Two: found")
 
     def test_a_step_without_its_inputs_is_passed_over_without_a_call(self):
@@ -167,17 +167,17 @@ class WaterfallTests(unittest.TestCase):
     def test_everyone_misses(self):
         r = waterfall.run(self.cfg(inputs={"linkedin_url": "https://www.linkedin.com/in/x", "first_name": "No",
                                            "last_name": "One", "domain": "acme.com"}), self.ctx)
-        self.assertEqual((r.status, r.cost_usd), (EMPTY, 0.0))
+        self.assertEqual((r.status, credits.of(r)), (EMPTY, {}))
         self.assertEqual(r.meta["tried"], ["One: none", "Two: none"])
         self.assertEqual(r.fields, {"tried": "One: none; Two: none"})  # the trail reaches the output on a miss too
 
     def test_verified_safe_stops(self):
-        r = waterfall.run(self.cfg(verify="chk", cost_per_check=0.002,
+        r = waterfall.run(self.cfg(verify="chk",
                                    inputs={"linkedin_url": "https://www.linkedin.com/in/ann"}), self.ctx)
-        self.assertEqual((r.value, r.fields["check"], r.cost_usd), ("ann@acme.com", "safe", 0.002))
+        self.assertEqual((r.value, r.fields["check"], credits.of(r)), ("ann@acme.com", "safe", {"one": 1, "chk": 1}))
 
     def test_risky_moves_on_and_is_kept_as_the_fallback(self):
-        r = waterfall.run(self.cfg(verify="chk", cost_per_check=0.002,
+        r = waterfall.run(self.cfg(verify="chk",
                                    inputs={"linkedin_url": "https://www.linkedin.com/in/risky", "first_name": "No",
                                            "last_name": "Body", "domain": "acme.com"}), self.ctx)
         self.assertEqual((r.status, r.value, r.fields["check"]), (OK, "risky@catch.com", "risky"))
@@ -185,13 +185,13 @@ class WaterfallTests(unittest.TestCase):
         self.assertEqual(CALLS, ["/one/email", "/chk", "/two/email"])
 
     def test_risky_then_safe_takes_the_safe_one(self):
-        r = waterfall.run(self.cfg(verify="chk", cost_per_check=0.002,
+        r = waterfall.run(self.cfg(verify="chk",
                                    inputs={"linkedin_url": "https://www.linkedin.com/in/risky", "first_name": "Bob",
                                            "last_name": "Lee", "domain": "acme.com"}), self.ctx)
         self.assertEqual((r.value, r.fields["found_by"], r.fields["check"]), ("bob@acme.com", "Two", "safe"))
 
     def test_accept_risky_stops_at_risky(self):
-        r = waterfall.run(self.cfg(verify="chk", cost_per_check=0.002, accept="safe_risky",
+        r = waterfall.run(self.cfg(verify="chk", accept="safe_risky",
                                    inputs={"linkedin_url": "https://www.linkedin.com/in/risky", "first_name": "Bob",
                                            "last_name": "Lee", "domain": "acme.com"}), self.ctx)
         self.assertEqual((r.value, r.fields["check"]), ("risky@catch.com", "risky"))
@@ -199,7 +199,7 @@ class WaterfallTests(unittest.TestCase):
 
     def test_invalid_is_never_kept(self):
         VERDICT["same@acme.com"] = "invalid"
-        r = waterfall.run(self.cfg(verify="chk", cost_per_check=0.002,
+        r = waterfall.run(self.cfg(verify="chk",
                                    inputs={"linkedin_url": "https://www.linkedin.com/in/same", "first_name": "X",
                                            "last_name": "Y", "domain": "same.com"}), self.ctx)
         self.assertEqual(r.status, EMPTY)
@@ -234,9 +234,8 @@ class WaterfallTests(unittest.TestCase):
                             waterfall.validate(self.cfg(steps=["one.email"], inputs={"domain": "x"}), self.ctx)))
         self.assertTrue(any("only works on email jobs" in p for p in
                             waterfall.validate({"job": "phone", "steps": ["two.phone"], "verify": "chk",
-                                                "cost_per_check": 0.0, "inputs": {"linkedin_url": "x"}}, self.ctx)))
-        self.assertTrue(any("cost_per_check is required" in p for p in
-                            waterfall.validate({**ok, "verify": "chk"}, self.ctx)))
+                                                "inputs": {"linkedin_url": "x"}}, self.ctx)))
+        self.assertEqual(waterfall.validate({**ok, "verify": "chk"}, self.ctx), [])  # no price to fill in
 
     def test_the_website_goes_before_the_company_name(self):
         for step, sent in (("findymail.email_by_name", "domain"), ("icypeas.email", "domainOrCompany")):
@@ -251,8 +250,9 @@ class WaterfallTests(unittest.TestCase):
                     self.assertEqual(P.render(action["json"], values)[sent], wanted)
 
     def test_estimate_is_the_worst_case(self):
-        self.assertAlmostEqual(waterfall.estimate(self.cfg(verify="chk", cost_per_check=0.002), 10, self.ctx),
-                               10 * (0.0 + 0.01 + 2 * 0.002))
+        cfg = self.cfg(verify="chk")
+        self.assertEqual(waterfall.credits(cfg), {"one": 1, "two": 1, "chk": 2})  # each find is checked
+        self.assertEqual(waterfall.estimate(cfg, 10, self.ctx), 0.0)  # none of it in dollars
 
     def test_field_names(self):
         self.assertEqual(waterfall.field_names({}), ["found_by", "tried"])

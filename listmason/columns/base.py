@@ -14,6 +14,11 @@ A column type is a module in ``listmason/columns/`` that exposes:
     def estimate(cfg: dict, n_rows: int, ctx: Context) -> float
         Rough upper bound in USD for ``n_rows`` rows. 0.0 when the column is free.
 
+    def credits(cfg: dict) -> dict[str, float]   (optional)
+        The most one row can use of each provider paid by the credit, e.g.
+        {"fullenrich": 10}. The runner holds it to the run's credit limits. What
+        a cell really used goes in its Result's meta["credits"], not in cost_usd.
+
     def run(cfg: dict, ctx: Context) -> Result
         ``cfg`` is the same table, fully RENDERED for one row: every string in
         it, at any depth, has had its templates replaced. Does the work for
@@ -75,7 +80,7 @@ class Result:
     fields: dict[str, str] = field(default_factory=dict)
     # Provenance: the URL fetched, the endpoint called, or the model used.
     source: str = ""
-    # What this one call cost. 0.0 when free.
+    # What this one call cost in dollars. 0.0 when free, or paid in a provider's credits (credits.py).
     cost_usd: float = 0.0
     # JSON-serialisable detail for the run log: tokens, HTTP status, timings.
     # Never put a secret here.

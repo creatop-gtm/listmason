@@ -80,7 +80,7 @@ function defaults(type: string, spec: SpecData, before: string | null): Record<s
     case "fetch": return { url: `{{${header("company_website", "website", "company_domain", "domain")}}}`, max_chars: 3000 };
     case "http": return { url: "" };
     case "check": return { text: before ? `{{${before}}}` : "", max_words: 35, max_sentences: 1 };
-    case "verify": return { email: `{{${header("email")}}}`, cost_per_check: 0.0015 };
+    case "verify": return { email: `{{${header("email")}}}` };
     case "enrich": { const first = dataProviders(spec)[0]; return first ? enrichConfig(spec, first[0]) : {}; }
     case "normalize": return { text: `{{${header("company", "company name", "company_name")}}}` };
     default: return {};

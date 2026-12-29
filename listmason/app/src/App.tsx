@@ -8,12 +8,12 @@ import {
   PaperPlaneTiltIcon, PencilSimpleIcon, PlayIcon, PlusIcon, PushPinIcon, PushPinSlashIcon, RowsIcon, SelectionSlashIcon, SigmaIcon, SlidersHorizontalIcon,
   SortAscendingIcon, SortDescendingIcon, StopIcon, TableIcon, TrashIcon, WarningCircleIcon, XIcon,
 } from "@phosphor-icons/react";
-import { changeColumn, getJob, getLive, getRun, getSpec, getUpdates, getWatch, getWorkspace, rerunCells, revealTable, saveReview, setDedupe, setWelcomed, startSample, stopRun, type Job, type LiveState, type ReviewChange, type Row, type RunData, type SpecData, type Step, type Updates, type Workspace } from "./api";
+import { changeColumn, getJob, getLive, getRun, getSpec, getUpdates, getWatch, getWorkspace, rerunCells, revealTable, saveReview, setDedupe, setWelcomed, startSample, stopRun, type Credits, type Job, type LiveState, type ReviewChange, type Row, type RunData, type SpecData, type Step, type Updates, type Workspace } from "./api";
 import { ColumnEditor } from "./ColumnEditor";
 import { AddPicker, JobEditor, ProviderGuide, VerifyEditor, builderFor } from "./ColumnBuilder";
 import { DownloadDialog, folderLabel, FullRunDialog, MoveDialog, NewFolderDialog, NewTableDialog, SendDialog, Start, UpdatesDialog, versionWords, WelcomeDialog } from "./Dialogs";
 import { Grid, type GridApi } from "./Grid";
-import { ADD, checkSource, columnName, fieldKey, hasTrouble, keyOf, label, matches, money, NUM, PAID, passes, RESULT_WORDS, REVIEW, runLabel, stepOf, toReview, type CellRange, type FilterState, type Trouble } from "./lib";
+import { ADD, checkSource, columnName, couldSpend, creditList, fieldKey, hasTrouble, keyOf, label, matches, money, NUM, passes, RESULT_WORDS, REVIEW, runLabel, stepOf, toReview, type CellRange, type FilterState, type Trouble } from "./lib";
 import { NumberTicker } from "./NumberTicker";
 import { CellPanel, ColumnPanel } from "./Panels";
 import { Ask, Button, cx, DropdownMenu, IconButton, kindOfColumn, kindOfStep, MenuItems, PointMenu, say, toasts, type MenuItem, type MenuState, type Question } from "./ui";
@@ -68,6 +68,35 @@ function Slide({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer);
   }, [on]);
   return on || there ? <div className={cx("slide", open && "open")} inert={!on}><div>{last.current}</div></div> : null;
+}
+
+/** One column's credits over all its cells, by provider. */
+function addUp(all: (Credits | undefined)[]): Credits {
+  const total: Credits = {};
+  for (const one of all) for (const [p, n] of Object.entries(one || {})) total[p] = Math.round(((total[p] || 0) + n) * 100) / 100;
+  return total;
+}
+
+/** The limit a run stopped at, in dollars or in one provider's credits. */
+function stopText(s: RunData["summary"]): string {
+  const at = s.stopped_at;
+  if (!at || at === "usd") return `${money(s.max_usd, 2)} cap`;
+  return `limit of ${(s.credit_limits?.[at] ?? 0).toLocaleString()} ${s.credit_names?.[at] || label(at)} credits`;
+}
+
+/** What the run on screen cost: money, then each provider's credits. */
+function RunCost({ summary: s }: { summary: RunData["summary"] }) {
+  const credits = Object.entries(s.credits || {});
+  const paid = !!(s.cost_usd || s.projected_full_cost_usd);
+  if (!paid && !credits.length) return <>This run was free</>;
+  const perThousand = `about ${money(((s.projected_full_cost_usd || 0) / Math.max(1, s.rows_in_list)) * 1000, 2)} per 1,000 rows`;
+  return (
+    <span title={[paid ? `AI models: ${perThousand}` : "", ...creditList(s.credits, s.credit_names)].filter(Boolean).join(", ")}>
+      {paid && <><b>{money(s.cost_usd, s.cost_usd < 1 ? 3 : 2)}</b> this run{credits.length ? "" : `, ${perThousand}`}</>}
+      {credits.slice(0, 2).map(([p, n], i) => <span key={p}>{(paid || i > 0) && " · "}<b>{n.toLocaleString()}</b> {s.credit_names?.[p] || label(p)} credits</span>)}
+      {credits.length > 2 && ` · ${credits.length - 2} more`}
+    </span>
+  );
 }
 
 export function App() {
@@ -210,7 +239,7 @@ export function App() {
       return {
         name: c.name, type: c.type, kept: config.keep !== false, model: (config.model as string) || null,
         provider: (config.provider as string) || null, config,
-        stats: { ok, fill_rate: ok / live.rows.length, cost_usd: cells.reduce((sum, x) => sum + (x.cost || 0), 0),
+        stats: { ok, fill_rate: ok / live.rows.length, cost_usd: cells.reduce((sum, x) => sum + (x.cost || 0), 0), credits: addUp(cells.map((x) => x.credits)),
                  cached: cells.filter((x) => x.cached).length },
       };
     });
@@ -218,7 +247,7 @@ export function App() {
       table: spec.table, run: "running", spec_file: spec.spec_file, list: spec.list, inputs, shown_inputs: [first], steps, outputs: [],
       edit_column: null,
       summary: { mode: "sample", status: "running", started: "", rows_processed: live.rows.length, rows_in_list: spec.list_rows,
-                 cost_usd: live.cost, projected_full_cost_usd: 0, max_usd: spec.max_usd },
+                 cost_usd: live.cost, projected_full_cost_usd: 0, max_usd: spec.max_usd, credits: live.credits, credit_names: live.credit_names },
       rows: live.rows.map((r) => ({ row: r.row, inputs: r.inputs, cells: r.cells, decision: "", note: "", edited: null })),
     };
   }, [live, spec, job?.state, fullRun]);
@@ -244,8 +273,9 @@ export function App() {
     if (!current) return;
     if (!current.columns.length) { say("Add a column first", true); return; }
     const rows = Math.min(current.sample_rows, current.list_rows);
+    const could = couldSpend(current.columns, rows, current.max_usd);
     const yes = await ask({ title: `Run a sample of ${rows.toLocaleString()} rows?`, yes: "Run sample",
-      body: `From ${current.list}. ${current.columns.some((c) => PAID.has(c.type)) ? `It can spend real money, up to this table's cap of $${current.max_usd.toFixed(2)}. Cells that have not changed are remembered and cost nothing.` : "Every column in this table is free."}` });
+      body: `From ${current.list}. ${could ? `It can ${could}. Cells that have not changed are remembered and cost nothing.` : "No column in this table costs money or credits."}` });
     if (yes === null) return;
     try {
       const { job: started } = await startSample(current.table);
@@ -471,11 +501,11 @@ export function App() {
   const rerun = async (cols: string[], rows: number[]) => {
     const owners = rerunnable(cols);
     if (!spec || !data || !owners.length) return;
-    const paid = owners.some((c) => !["fetch", "check", "normalize", "name_email", "written"].includes(spec.columns.find((x) => x.name === c)?.type || ""));
+    const could = couldSpend(spec.columns.filter((c) => owners.includes(c.name)), rows.length, spec.max_usd);
     const names = owners.length > 1 ? `${owners.slice(0, -1).map(label).join(", ")} and ${label(owners[owners.length - 1])}` : label(owners[0]);
     const cells = rows.length * owners.length;
     const yes = await ask({ title: cells === 1 ? "Run this cell again?" : `Run these ${cells.toLocaleString()} cells again?`, yes: "Run again",
-      body: `${names} ${owners.length === 1 ? "is" : "are"} asked afresh for ${rows.length === 1 ? "that row" : `those ${rows.length} rows`}${paid ? `, so it can spend real money, up to this table's cap of $${spec.max_usd.toFixed(2)}` : ""}. It shows as a small run of its own, and the next full run uses the new answers for free.` });
+      body: `${names} ${owners.length === 1 ? "is" : "are"} asked afresh for ${rows.length === 1 ? "that row" : `those ${rows.length} rows`}${could ? `, so it can ${could}` : ""}. It shows as a small run of its own, and the next full run uses the new answers for free.` });
     if (yes === null) return;
     try {
       const { job: started } = await rerunCells(spec.table, rows, owners);
@@ -760,7 +790,7 @@ export function App() {
           </MenuButton>
           <IconButton icon={FolderOpenIcon} label={`Open this table's folder in ${FILES_APP}`} onClick={() => revealTable(where.table).catch((e) => say(String(e.message || e), true))} /></>}
         <span className="sp" />
-        {isRun && !onLive && data && <span className="cost">{data.summary.cost_usd || data.summary.projected_full_cost_usd ? <><b>{money(data.summary.cost_usd, data.summary.cost_usd < 1 ? 3 : 2)}</b> this run, about {money(((data.summary.projected_full_cost_usd || 0) / Math.max(1, data.summary.rows_in_list)) * 1000, 2)} per 1,000 rows</> : "This run was free"}</span>}
+        {isRun && !onLive && data && <span className="cost"><RunCost summary={data.summary} /></span>}
         {where.table && <>
           <Button size="sm" icon={DownloadSimpleIcon} disabled={!isRun || isRunning} onClick={() => setDialog("download")} title="This run's results as a CSV, with your edits">Download</Button>
           <Button size="sm" icon={PaperPlaneTiltIcon} disabled={!isRun || isRunning || data?.summary.mode !== "run"} onClick={() => setDialog("send")} title={data?.summary.mode === "run" ? "Send this run's rows to Apollo, Instantly, lemlist, or your own tool" : "Only a full run can be sent"}>Send</Button>
@@ -810,6 +840,7 @@ export function App() {
           <span className="gauge"><i style={{ width: `${(live.cells_done / Math.max(1, live.total_cells)) * 100}%` }} /></span>
           <span className="dim roll"><NumberTicker value={live.cells_done} duration={600} /> of {live.total_cells.toLocaleString()} cells</span>
           <span className="dim opt roll"><NumberTicker value={live.cost} format={USD_LIVE} locale="en-US" duration={600} />{live.max_usd ? ` of ${money(live.max_usd, 2)} cap` : ""}</span>
+          {Object.entries(live.credits || {}).slice(0, 2).map(([p, n]) => <span key={p} className="dim opt">{n.toLocaleString()}{live.credit_limits?.[p] != null ? ` of ${live.credit_limits[p].toLocaleString()}` : ""} {live.credit_names?.[p] || label(p)} credits</span>)}
           {onLive && (live.total_rows || 0) > live.rows.length && <span className="dim opt">Showing the first {live.rows.length.toLocaleString()} rows</span>}
         </> : <span className="dim">Starting</span>}
         <span className="sp" />
@@ -819,7 +850,7 @@ export function App() {
       {!isRunning && newRun && <div className="banner new"><CheckCircleIcon weight="fill" /><span><b>A new run is ready.</b> {runName(newRun)}, {newRun.rows.toLocaleString()} rows, {runLabel(newRun.id)}</span><Button size="sm" variant="primary" onClick={() => go(where.table, newRun.id)}>Show it</Button><IconButton icon={XIcon} label="Not now" onClick={() => { knownRuns.current.add(newRun.id); setFresh(null); }} /></div>}
       {job?.state === "failed" && <div className="banner bad"><WarningCircleIcon weight="fill" /><span><b>The {job.mode === "run" ? "full run" : "sample"} stopped.</b> {(job.problems || []).join("; ")}</span><IconButton icon={XIcon} label="Dismiss" onClick={() => setJob(null)} /></div>}
       {!isRunning && !newRun && isRun && data.summary.status.startsWith("stopped") && (
-        <div className="banner"><StopIcon weight="fill" /><span><b>{data.summary.status === "stopped" ? "This run was stopped early." : `This run stopped at its ${money(data.summary.max_usd, 2)} cap.`}</b> The finished cells are remembered, so running it again does not pay for them twice.</span>
+        <div className="banner"><StopIcon weight="fill" /><span><b>{data.summary.status === "stopped" ? "This run was stopped early." : `This run stopped at its ${stopText(data.summary)}.`}</b> The finished cells are remembered, so running it again does not pay for them twice.</span>
           <Button size="sm" onClick={() => (data.summary.mode === "run" ? setDialog("full") : runSample())}>Run it again</Button></div>)}
       {!isRunning && !newRun && data && !data.summary.status.startsWith("stopped") && spec && data.summary.spec_hash && spec.spec_hash !== data.summary.spec_hash && (
         <div className="banner"><WarningCircleIcon /><span>The columns have changed since this run, so the table shows the old results.</span><Button size="sm" onClick={() => runSample()}>Run a sample</Button></div>)}

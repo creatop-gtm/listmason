@@ -5,6 +5,8 @@
 
     [budget]
     max_usd = 2.00               # the run stops before spending more than this
+    [budget.credits]             # optional: a limit of its own per provider paid by the credit.
+    fullenrich = 500             # Without one, a full run stops a fifth above what its sample projects
 
     [sample]
     rows = 25
@@ -79,6 +81,8 @@ class Spec:
     includes: dict[str, str] = field(default_factory=dict)
     # Columns that make a row a duplicate of an earlier one; repeats are left out.
     dedupe: list[str] = field(default_factory=list)
+    # The table's own limits on credits, by provider: {"fullenrich": 500}.
+    credit_limits: dict[str, float] = field(default_factory=dict)
 
     @property
     def hash(self) -> str:
@@ -163,6 +167,10 @@ def load(path: Path) -> Spec:
         raise SpecError(f"budget.max_usd and sample.rows must be numbers: {exc}") from exc
     if max_usd < 0 or sample_rows < 1:
         raise SpecError("budget.max_usd cannot be negative and sample.rows must be at least 1")
+    limits = budget.get("credits", {})
+    if not isinstance(limits, dict) or any(isinstance(n, bool) or not isinstance(n, (int, float)) or not 0 <= n < float("inf")
+                                           for n in limits.values()):
+        raise SpecError("[budget.credits] must be a number of credits per provider, e.g. fullenrich = 500")
     if not isinstance(sample.get("review", False), bool):
         raise SpecError("sample.review must be true or false")
 
@@ -199,6 +207,7 @@ def load(path: Path) -> Spec:
         name=str(data.get("name") or path.stem),
         key=str(key) if key else None,
         max_usd=max_usd,
+        credit_limits={str(p).lower(): n for p, n in limits.items()},
         sample_rows=sample_rows,
         pricing=pricing,
         review_required=bool(sample.get("review", False)),
@@ -239,6 +248,10 @@ def check(spec: Spec, table: Table, registry: dict, ctx: Context) -> list[str]:
     resolver = Resolver(table.headers)
     taken = {normalise(h) for h in table.headers}
 
+    from . import credits
+    for provider in spec.credit_limits:
+        if not credits.known(provider):  # a misspelt one would limit nothing
+            problems.append(f"[budget.credits] names '{provider}', which is no provider. `listmason providers` lists them")
     if spec.key and resolver.resolve(spec.key) is None:
         problems.append(f"key column '{spec.key}' is not in the list. Headers: {', '.join(table.headers)}")
     for name in spec.dedupe:

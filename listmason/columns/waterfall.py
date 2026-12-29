@@ -19,7 +19,7 @@ step failed, the cell is an error, so the next run asks again.
 
 from __future__ import annotations
 
-from listmason import providers as P
+from listmason import credits as C, providers as P
 from listmason.columns import enrich, verify as verifier
 from listmason.columns.base import RESERVED_KEYS, Context, Result
 
@@ -32,12 +32,11 @@ inputs         (required) table of the job's inputs to the list's columns, e.g.
                { linkedin_url = "{{linkedin}}", first_name = "{{first_name}}", last_name = "{{last_name}}", domain = "{{website}}" }.
                Each step takes what it needs; name, company, and website are filled from first_name, last_name, and domain when missing.
 steps          (required) the providers in order, each "provider.action", or a table { use = "blitz.work_email", off = true,
-               key = "{{env.X}}", cost_per_hit = 0.01 }. `listmason providers` lists the actions and their jobs.
+               key = "{{env.X}}" }. `listmason providers` lists the actions and their jobs.
 verify         a verifier for email jobs ("debounce", "zerobounce", "millionverifier", "bouncer", "neverbounce"): each address
                found is checked before the waterfall stops on it.
 accept         "safe" (default): only a safe address stops the waterfall; the best risky one is kept as a marked fallback.
                "safe_risky": a risky address stops it too.
-cost_per_check what one check costs, in USD. Required with verify.
 outputs        value (what it found), <column>_found_by (the provider), <column>_tried (each step and what it said),
                and with verify <column>_check (safe, risky, unknown) and <column>_check_reason.
 """
@@ -145,8 +144,8 @@ def validate(cfg: dict, ctx: Context) -> list[str]:
         if name not in verifier.MAX_WORKERS and verifier._file(name) is None:
             problems.append(f"unknown verifier {name!r}")
         cost = cfg.get("cost_per_check")
-        if cost is None or isinstance(cost, bool) or not isinstance(cost, (int, float)) or cost < 0:
-            problems.append("cost_per_check is required with verify: what one check costs you in USD")
+        if cost is not None and (isinstance(cost, bool) or not isinstance(cost, (int, float)) or cost < 0):
+            problems.append("cost_per_check must be a number of dollars, 0 or more")
         from_file = verifier._file(name)
         key_env = from_file["key_env"] if from_file else "DEBOUNCE_API_KEY"
         if not ctx.env.get(key_env):
@@ -177,24 +176,38 @@ def estimate(cfg: dict, n_rows: int, ctx: Context) -> float:
             continue
         per_row += enrich._cost(step, provider, act)
         if cfg.get("verify"):
-            try:
-                per_row += float(cfg.get("cost_per_check") or 0)
-            except (TypeError, ValueError):
-                pass
+            per_row += verifier.dollars(cfg, str(cfg["verify"]))
     return per_row * max(n_rows, 0)
+
+
+def credits(cfg: dict) -> dict:
+    """The worst case too, for each provider paid by the credit."""
+    total: dict = {}
+    for step in _steps(cfg):
+        if step.get("off"):
+            continue
+        try:
+            C.add(total, enrich.credits(step))
+        except (P.ProviderError, OSError):
+            continue
+        if cfg.get("verify"):
+            C.add(total, C.per_check(str(cfg["verify"])))
+    return total
 
 
 # ---------------------------------------------------------------- run
 
 
 def run(cfg: dict, ctx: Context) -> Result:
+    used: dict = {}  # each provider's credits, whatever the steps come to
     try:
-        return _run(cfg, ctx)
+        result = _run(cfg, ctx, used)
     except Exception as exc:  # the contract: never raise
-        return Result.fail(ctx.scrub(f"waterfall failed: {type(exc).__name__}: {exc}")[:300], retryable=True)
+        result = Result.fail(ctx.scrub(f"waterfall failed: {type(exc).__name__}: {exc}")[:300], retryable=True)
+    return C.put(result, used)
 
 
-def _run(cfg: dict, ctx: Context) -> Result:
+def _run(cfg: dict, ctx: Context, used: dict) -> Result:
     inputs = cfg.get("inputs") or {}
     accept = ACCEPT.get(cfg.get("accept", "safe"), ACCEPT["safe"])
     check_with = str(cfg.get("verify") or "")
@@ -236,6 +249,7 @@ def _run(cfg: dict, ctx: Context) -> Result:
         ran += 1
         found = enrich.run(call, ctx)
         cost += found.cost_usd or 0.0
+        C.add(used, C.of(found))
         if found.status == "error":
             errors.append(f"{name}: {found.error}")
             tried.append(f"{name}: error")
@@ -254,6 +268,7 @@ def _run(cfg: dict, ctx: Context) -> Result:
             checked[key] = verifier.run({"provider": check_with, "email": value,
                                          "cost_per_check": cfg.get("cost_per_check") or 0}, ctx)
             cost += checked[key].cost_usd or 0.0
+            C.add(used, C.of(checked[key]))
         check = checked[key]
         if check.status == "error":
             # The verifier could not answer: keep the address on its shape alone,

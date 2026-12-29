@@ -1,6 +1,6 @@
 // What the table's parts share: names, amounts, and what a cell says.
 
-import type { Cell, Row, RunData, Step } from "./api";
+import type { Cell, Credits, Row, RunData, SpecData, Step, StepStats } from "./api";
 
 export type Summary = { id: "totals" };
 export const TOTALS: Summary[] = [{ id: "totals" }];
@@ -12,6 +12,30 @@ export const NUM = "__n";
 export const PAID = new Set(["ai", "http", "verify", "enrich", "waterfall"]);
 
 export const money = (x: number | null | undefined, digits = 4) => `$${Number(x || 0).toFixed(digits)}`;
+const count = (n: number) => n.toLocaleString("en-US");
+const creditWord = (n: number) => (n === 1 ? "credit" : "credits");
+type Names = Record<string, string> | null | undefined;
+/** Each provider's credits on their own: ["3,880 FullEnrich credits", "975 DeBounce credits"]. */
+export const creditList = (used: Credits | null | undefined, names?: Names) =>
+  Object.entries(used || {}).map(([p, n]) => `${count(n)} ${names?.[p] || label(p)} ${creditWord(n)}`);
+/** What something cost, in the space of a cell: "$0.0002", "10 credits", or both. All of it is in `creditList`. */
+export function spentText(cost: number | undefined, used: Credits | null | undefined, digits = 4): string {
+  const amounts = Object.values(used || {});
+  return [cost ? money(cost, digits) : "", amounts.length > 1 ? "Credits" : amounts.length ? `${count(amounts[0])} ${creditWord(amounts[0])}` : ""].filter(Boolean).join(" + ");
+}
+/** What a step that spent nothing says instead: remembered, on a plan, or free. */
+export const unspentText = (step: Step, stats: StepStats) =>
+  (stats.cached || 0) > 0 && (stats.cached || 0) >= (stats.ok || 0) && PAID.has(step.type) ? "Remembered"
+    : step.pricing === "plan" ? "On your plan" : step.pricing === "credits" ? "0 credits" : "Free";
+/** What running these columns on this many rows could take, or "" when nothing: "spend up to $1.00 and use up to 250 FullEnrich credits". */
+export function couldSpend(columns: SpecData["columns"], rows: number, maxUsd: number): string {
+  const credits: Credits = {};
+  for (const c of columns) for (const [name, n] of Object.entries(c.credits || {})) credits[name] = (credits[name] || 0) + n * rows;
+  const names = Object.fromEntries(Object.keys(credits).map((n) => [n, n]));
+  const bits = creditList(Object.fromEntries(Object.entries(credits).map(([p, n]) => [p, Math.ceil(n)])), names).map((x) => `up to ${x}`);
+  return [columns.some((c) => c.type === "ai" || c.type === "http") ? `spend up to ${money(maxUsd, 2)}` : "",
+    bits.length ? `use ${bits.join(" and ")}` : ""].filter(Boolean).join(", and ");
+}
 export const label = (name: string) => {
   const words = name.replace(/[_-]+/g, " ").trim().replace(/\b(linkedin|url|id|api|ai|csv)\b/gi, (w) => (w.toLowerCase() === "linkedin" ? "LinkedIn" : w.toUpperCase()));
   return words.charAt(0).toUpperCase() + words.slice(1);

@@ -36,6 +36,9 @@ export interface Workspace {
   folders: FolderInfo[];
 }
 
+/** Credits by provider file name, e.g. { fullenrich: 10 }. Two providers' are never added together. */
+export type Credits = Record<string, number>;
+
 export interface Cell {
   value: string;
   fields: Record<string, string>;
@@ -43,6 +46,8 @@ export interface Cell {
   error: string;
   source: string;
   cost: number;
+  /** What it used of a provider's credits, by provider. */
+  credits?: Credits;
   cached: boolean;
   tokens_in?: number | null;
   tokens_out?: number | null;
@@ -64,6 +69,7 @@ export interface StepStats {
   truncated?: number;
   fill_rate?: number;
   cost_usd?: number;
+  credits?: Credits;
   flags?: { flag: string; count: number }[];
 }
 
@@ -74,6 +80,8 @@ export interface Step {
   model?: string | null;
   provider?: string | null;
   config: Record<string, unknown>;
+  /** How a lookup is paid for; "" for any other step. */
+  pricing?: "credits" | "plan" | "free" | "";
   stats: StepStats;
 }
 
@@ -99,6 +107,11 @@ export interface RunData {
     cost_usd: number;
     projected_full_cost_usd: number;
     max_usd: number;
+    credits?: Credits | null;
+    credit_limits?: Credits | null;
+    credit_names?: Record<string, string> | null;
+    /** The limit that stopped the run: "usd", or a provider. */
+    stopped_at?: string | null;
     spec_hash?: string;
   };
   list: string;
@@ -149,6 +162,8 @@ export interface SpecColumn {
   name: string;
   type: string;
   config: Record<string, unknown>;
+  /** The most one row can use, by the provider's name. */
+  credits?: Credits;
   files: Record<string, { path: string; text: string }>;
 }
 
@@ -193,6 +208,8 @@ export interface ProviderAction {
   optional: string[];
   outputs: string[];
   fields: string[];
+  /** What one find uses, 0 when the provider is not paid by the credit. */
+  credits: number;
   job: string;
   tested: string;
 }
@@ -280,6 +297,9 @@ export interface LiveState {
   cost: number;
   /** The run's cost cap, and the column it is on. */
   max_usd?: number | null;
+  credits?: Credits;
+  credit_limits?: Credits;
+  credit_names?: Record<string, string>;
   column?: string;
   /** How many rows each column has finished, over the whole run. */
   column_done?: Record<string, number>;
@@ -365,6 +385,17 @@ export const moveTable = (table: string, folder: string) =>
 export const revealTable = (table: string) =>
   post(`/api/reveal?table=${encodeURIComponent(table)}`, {}).then((r) => asJson<{ folder: string }>(r));
 
+export interface PlanCredits {
+  provider: string;
+  name: string;
+  expected: number;
+  limit: number;
+  default: number;
+  /** The table's own limit is under what the sample projects. */
+  low: boolean;
+  columns: { name: string; each: number }[];
+}
+
 export interface FullPlan {
   table: string;
   list: string;
@@ -375,6 +406,8 @@ export interface FullPlan {
   projected_usd: number | null;
   /** What each paid column would cost for the whole list, the dearest first. */
   split: { name: string; usd: number }[];
+  /** Each provider paid by the credit: what the sample projects, and where the run stops. */
+  credits?: PlanCredits[];
   verdict: string | null;
   ready: boolean;
   reason: string;
@@ -384,7 +417,7 @@ export interface FullPlan {
 export const getFull = (table: string) =>
   fetch(`/api/full?table=${encodeURIComponent(table)}`).then((r) => asJson<FullPlan>(r));
 
-export const startFull = (table: string, body: { go?: boolean; max_usd?: number }) =>
+export const startFull = (table: string, body: { go?: boolean; max_usd?: number; credits?: Credits }) =>
   post(`/api/full?table=${encodeURIComponent(table)}`, body).then((r) => asJson<{ job: Job }>(r));
 
 export const downloadUrl = (table: string, run: string, columns: string[], filled: string, skipRejected: boolean) =>

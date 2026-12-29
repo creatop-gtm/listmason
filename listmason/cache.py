@@ -18,9 +18,30 @@ from pathlib import Path
 from .columns.base import RESERVED_KEYS, Result
 
 
+PRICES = ("cost_per_check", "cost_per_hit")
+PRICED = ("enrich", "verify", "waterfall")
+
+
 def cell_key(column_type: str, rendered_cfg: dict) -> str:
     # How a cell is sent (batch = true) is not what it asks, so it is not in the key.
+    # Nor is what a lookup costs.
+    out = {*RESERVED_KEYS, "batch", *(PRICES if column_type in PRICED else ())}
+    return _digest(column_type, {k: v for k, v in rendered_cfg.items() if k not in out})
+
+
+def old_key(column_type: str, rendered_cfg: dict) -> str | None:
+    """The key a lookup's cell had while its price was part of it, so answers from then are
+    still found. A DeBounce check without a price is looked for under the price the app filled in."""
+    if column_type not in PRICED:
+        return None
     semantic = {k: v for k, v in rendered_cfg.items() if k not in RESERVED_KEYS and k != "batch"}
+    verifier = semantic.get("provider", "debounce") if column_type == "verify" else semantic.get("verify")
+    if verifier == "debounce":
+        semantic.setdefault("cost_per_check", 0.0015)
+    return _digest(column_type, semantic) if set(PRICES) & set(semantic) else None
+
+
+def _digest(column_type: str, semantic: dict) -> str:
     blob = json.dumps([column_type, semantic], sort_keys=True, ensure_ascii=False, default=str)
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()
 

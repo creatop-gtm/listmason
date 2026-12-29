@@ -68,7 +68,7 @@ Each list is a table, and each column is one step of the work. If you have used 
 2. **Your agent adds the columns.** For example: read the website, find the person, verify the email, write the opening line. [Everything a column can do](docs/columns.md).
 3. **It runs a sample.** You see real rows, and what the full list will cost.
 4. **You review it.** Approve with A, reject with R, rewrite any line, or tell your agent what to change.
-5. **It runs the full list,** under a cost cap. You can watch the cells fill in, and stop it at any point.
+5. **It runs the full list,** under a cost cap and a credit limit for each provider. You can watch the cells fill in, and stop it at any point.
 6. **The rows go to your sending tool** when you say so.
 
 You can do all of it in the app too, without an agent.
@@ -88,7 +88,7 @@ Every sending tool, data provider, and email check named here has been run live 
 ## What keeps your agent in check
 
 - **A sample comes first.** The full list refuses to run until that exact table has been sampled.
-- **Every run has a cost cap,** and it stops if it gets there.
+- **Every run has a cost cap** for AI models, and a separate limit for each provider paid by the credit. It stops at whichever comes first.
 - **Your go is needed twice:** before the full list runs, and before anything is sent.
 - **Only safe rows are sent.** Rejected rows, blanked lines, and addresses that did not pass the email check stay out.
 - **Nothing is paid for twice.** Finished cells are remembered.
@@ -98,7 +98,7 @@ These stop accidents, not a determined agent. [AGENTS.md](AGENTS.md) tells it no
 
 ## Cost and privacy
 
-ListMason is free. You pay your own providers directly, and every cell shows what it cost.
+ListMason is free. You pay your own providers directly, and every cell shows what it used: dollars for AI models, and credits for the providers that sell credits.
 
 Your lists, results, and keys stay in your own folders, and there is no ListMason server. Data leaves your computer only through the calls you set up: pages it reads, prompts to your model, lookups to your data providers, addresses to your email checker, and contacts to your sending tool. If you switch on the update notice, the app also asks GitHub once a day for the newest version, and sends nothing about you or your tables.
 

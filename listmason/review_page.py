@@ -105,7 +105,7 @@ def build(run_dir: Path, show: list[str] | None = None, edit: list[str] | None =
             "texts": texts,
             "settings": settings,
             "stats": {k: stats.get(column["name"], {}).get(k) for k in
-                      ("ok", "empty", "skipped", "error", "truncated", "reviewed", "cost_usd", "flags")},
+                      ("ok", "empty", "skipped", "error", "truncated", "reviewed", "cost_usd", "credits", "flags")},
         })
 
     by_row: dict[int, dict] = {}
@@ -138,6 +138,8 @@ def build(run_dir: Path, show: list[str] | None = None, edit: list[str] | None =
         "run": run_dir.name,
         "run_dir": str(run_dir),
         "cost_usd": summary.get("cost_usd"),
+        "credits": summary.get("credits") or {},
+        "credit_names": summary.get("credit_names") or {},
         "rows_in_list": summary.get("rows_in_list"),
         "show": [{"name": c, "label": labels.get(c, c)} for c in show],
         "edit": edit,

@@ -1,10 +1,10 @@
 // The app's windows: a new table, folders, the full run, the download, and sending.
 
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { CopyIcon, GithubLogoIcon, LinkedinLogoIcon, StarIcon, TerminalWindowIcon, UploadSimpleIcon, XLogoIcon } from "@phosphor-icons/react";
-import { createFolder, createTable, downloadUrl, getFull, moveTable, sendPlan, sendRows, startFull, switchUpdates, type FolderInfo, type SendBody, type SendPlan, type FullPlan, type Job, type RunData, type SpecData, type Updates } from "./api";
+import { type Credits, createFolder, createTable, downloadUrl, getFull, moveTable, sendPlan, sendRows, startFull, switchUpdates, type FolderInfo, type SendBody, type SendPlan, type FullPlan, type Job, type RunData, type SpecData, type Updates } from "./api";
 import { isJudge, label, runLabel } from "./lib";
-import { Button, cx, Dialog, kindOfStep, Lbl, Logo, Pick, say, TextBox, Tick, Tile, Toggle } from "./ui";
+import { Button, cx, Dialog, Lbl, Logo, Pick, say, TextBox, Tick, Toggle } from "./ui";
 
 const usd = (x: number | null | undefined) => `$${Number(x || 0).toFixed(Number(x || 0) < 0.1 && Number(x || 0) > 0 ? 4 : 2)}`;
 const Foot = ({ children }: { children: React.ReactNode }) => <div className="dfoot">{children}</div>;
@@ -237,25 +237,33 @@ export function MoveDialog({ table, current, folders, onClose, onMoved }: {
 // Run all rows
 // ---------------------------------------------------------------------------
 
-/** Which columns the money goes to: a bar each, as long as its share. */
-function Split({ plan, columns }: { plan: FullPlan; columns: SpecData["columns"] }) {
+/** What a run is expected to take and where it stops: dollars first, then each provider's credits on their own. */
+function Limits({ plan, columns, cap, setCap, limits, setLimits }: {
+  plan: FullPlan; columns: SpecData["columns"]; cap: string; setCap: (v: string) => void; limits: Record<string, string>; setLimits: (v: Record<string, string>) => void;
+}) {
   const split = plan.split || [];  // missing while an older ListMason still answers, right after an update
-  const total = split.reduce((sum, c) => sum + c.usd, 0);
-  if (!total) return null;
-  const rest = columns.length - split.length;
+  const credits = plan.credits || [];
+  const onlyAi = split.every((c) => columns.find((x) => x.name === c.name)?.type === "ai");
+  const head = (name: string) => <><b>{name}</b><small>Expected</small><small>Stop at</small></>;
   return (
-    <div className="split-cost" aria-label="Expected cost by column">
-      {split.map((c) => {
-        const at = columns.find((x) => x.name === c.name);
-        const by = String(at?.config.model || at?.config.provider || "");
-        return <div key={c.name} className="splitrow">
-          {at && <Tile kind={kindOfStep(at)} size="sm" />}<span className="splitname">{label(c.name)}{by && <small>{by}</small>}</span>
-          <span className="splitbar"><i style={{ width: `${Math.max(2, (c.usd / total) * 100)}%` }} /></span><b>{usd(c.usd)}</b></div>;
-      })}
-      {rest > 0 && <p className="hint">The other {rest === 1 ? "column adds" : `${rest} columns add`} nothing to this. A provider you pay by plan or credits is not counted in dollars.</p>}
+    <div className="limits">
+      {head("Money")}
+      <span>{onlyAi ? "AI models" : "AI models and other paid calls"}
+        {split.length === 1 ? <small>{label(split[0].name)}</small> : split.map((c) => <small key={c.name}>{label(c.name)}, {usd(c.usd)}</small>)}</span>
+      <b>{usd(plan.projected_usd)}</b>
+      <span className="capline">$<TextBox label="Stop the run at this cost, in dollars" className="cap" value={cap} onChange={setCap} inputMode="decimal" /></span>
+      {credits.length > 0 && <><hr />{head("Credits")}</>}
+      {credits.map((c) => <Fragment key={c.provider}>
+        <span>{c.name}{c.columns.map((x) => <small key={x.name}>{label(x.name)}, up to {x.each.toLocaleString()} a row</small>)}</span>
+        <b>{c.expected ? "about " : ""}{c.expected.toLocaleString()}</b>
+        <TextBox label={`Stop the run at this many ${c.name} credits`} className="cap" value={limits[c.provider] ?? ""} onChange={(v) => setLimits({ ...limits, [c.provider]: v })} inputMode="decimal" />
+      </Fragment>)}
     </div>
   );
 }
+
+/** "5,760" as 5760, and NaN for anything that is not a number of credits. */
+const readCredits = (text: string) => (/^\d[\d,]*(\.\d+)?$/.test(text.trim()) ? Number(text.replace(/,/g, "")) : NaN);
 
 export function FullRunDialog({ table, columns, onClose, onStarted, onSample }: {
   table: string; columns: SpecData["columns"]; onClose: () => void; onStarted: (job: Job) => void; onSample: () => void;
@@ -264,11 +272,13 @@ export function FullRunDialog({ table, columns, onClose, onStarted, onSample }: 
   const [error, setError] = useState("");
   const [go, setGo] = useState(false);
   const [cap, setCap] = useState("");
+  const [limits, setLimits] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     getFull(table).then((p) => {
       setPlan(p);
+      setLimits(Object.fromEntries((p.credits || []).map((c) => [c.provider, (c.low ? c.default : c.limit).toLocaleString("en-US")])));
       if (p.max_usd != null) {
         const needed = p.projected_usd != null && p.projected_usd > p.max_usd ? Math.ceil(p.projected_usd * 1.2 * 100) / 100 : p.max_usd;
         setCap(needed.toFixed(2));
@@ -281,6 +291,7 @@ export function FullRunDialog({ table, columns, onClose, onStarted, onSample }: 
   const projected = plan.projected_usd ?? 0;
   const capNumber = Number(cap);
   const capOk = cap.trim() !== "" && Number.isFinite(capNumber) && capNumber >= projected;
+  const short = (plan.credits || []).filter((c) => !(readCredits(limits[c.provider] ?? "") >= c.expected));
   const needsGo = plan.review_required && plan.verdict !== "go";
   const over = plan.max_usd != null && projected > plan.max_usd;
 
@@ -288,7 +299,8 @@ export function FullRunDialog({ table, columns, onClose, onStarted, onSample }: 
     setBusy(true);
     setError("");
     try {
-      const body: { go?: boolean; max_usd?: number } = {};
+      const body: { go?: boolean; max_usd?: number; credits?: Credits } = {};
+      if (plan.credits?.length) body.credits = Object.fromEntries(plan.credits.map((c) => [c.provider, readCredits(limits[c.provider])]));
       if (needsGo) body.go = go;
       if (plan.max_usd == null || Math.abs(capNumber - plan.max_usd) > 0.001) body.max_usd = capNumber;
       const { job } = await startFull(table, body);
@@ -307,19 +319,17 @@ export function FullRunDialog({ table, columns, onClose, onStarted, onSample }: 
           {plan.reason.includes("sample") && !plan.reason.includes("no columns") && <Button size="sm" variant="primary" onClick={() => { onClose(); onSample(); }}>Run a sample</Button>}</Foot>
       </> : <>
         <p>Every row of <b>{plan.list}</b> goes through every column. Rows the sample already did are remembered and cost nothing.</p>
-        <dl className="kv boxed">
-          <dt>Your sample</dt><dd>{runLabel(plan.sample!.run)}, {plan.sample!.rows} rows{plan.sample!.approved || plan.sample!.rejected ? `. You approved ${plan.sample!.approved} and rejected ${plan.sample!.rejected}` : ""}</dd>
-          <dt>Expected cost</dt><dd><b>{usd(projected)}</b> for the whole list</dd>
-          <dt>Stop at</dt><dd><span className="capline">$<TextBox label="Stop the run at this cost, in dollars" className="cap" value={cap} onChange={setCap} inputMode="decimal" /></span></dd>
-        </dl>
-        <Split plan={plan} columns={columns} />
+        <p className="hint">Worked out from your sample of {plan.sample!.rows} rows, {runLabel(plan.sample!.run)}.{plan.sample!.approved || plan.sample!.rejected ? ` You approved ${plan.sample!.approved} and rejected ${plan.sample!.rejected}.` : ""}</p>
+        <Limits plan={plan} columns={columns} cap={cap} setCap={setCap} limits={limits} setLimits={setLimits} />
+        <p className="hint">The run stops {plan.credits?.length ? "at whichever limit it reaches first" : "at this limit"}. Finished cells are kept.</p>
+        {short.map((c) => <p key={c.provider} className="hint bad">The {c.name} limit has to be at least the expected {c.expected.toLocaleString()}, or the run would refuse to start.</p>)}
         {!capOk && <p className="hint bad">This has to be at least the expected {usd(projected)}, or the run would refuse to start.</p>}
         {capOk && plan.max_usd != null && Math.abs(capNumber - plan.max_usd) > 0.001 && <p className="hint">The table's cap changes from {usd(plan.max_usd)} to ${capNumber.toFixed(2)}{over ? ", since it was below the expected cost" : ""}.</p>}
         {plan.review_required && (plan.verdict === "go" ? <p className="hint">Your go on this sample is already recorded.</p>
           : <Tick checked={go} onChange={setGo}>I have looked at the sample, and the whole list may run</Tick>)}
         {error && <Wrong>{error}</Wrong>}
         <Foot><Button size="sm" onClick={onClose}>Cancel</Button>
-          <Button size="sm" variant="primary" disabled={!capOk || (needsGo && !go)} loading={busy} onClick={run}>Run {plan.rows?.toLocaleString()} rows</Button></Foot>
+          <Button size="sm" variant="primary" disabled={!capOk || short.length > 0 || (needsGo && !go)} loading={busy} onClick={run}>Run {plan.rows?.toLocaleString()} rows</Button></Foot>
       </>}
     </Dialog>
   );

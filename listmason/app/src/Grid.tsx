@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { DataGrid, Row as GridRow, type CellKeyboardEvent, type Column, type DataGridHandle, type PositionChangeArgs } from "react-data-grid";
 import { ArrowDownIcon, ArrowUpIcon, CheckIcon, CurrencyDollarIcon, DotsSixVerticalIcon, ExclamationMarkIcon, NoteIcon, PencilSimpleIcon, PlusIcon, PushPinIcon, StarIcon, TextTIcon, XIcon, type Icon } from "@phosphor-icons/react";
 import type { Cell, Row, RunData, Step } from "./api";
-import { ADD, ADD_KEY, addsOne, answersOf, checkSource, FIELD, fieldsOf, isJudge, isRightClick, label, linkOf, money, NUM, oneLine, PAID, REVIEW, shortSource, shortUrl, toneOf, toReview, TOTALS, verdictOf, type CellRange, type Summary } from "./lib";
+import { ADD, ADD_KEY, addsOne, answersOf, checkSource, creditList, FIELD, fieldsOf, isJudge, isRightClick, label, linkOf, NUM, oneLine, REVIEW, shortSource, shortUrl, spentText, toneOf, toReview, TOTALS, unspentText, verdictOf, type CellRange, type Summary } from "./lib";
 import { cx, kindOfColumn, kindOfStep, Letter, Linked, Logo, Tag } from "./ui";
 
 export type GridApi = {
@@ -324,7 +324,7 @@ export function Grid(props: {
     const progress = (stats: Step["stats"], paid: string) => {
       const total = Math.max(1, data.rows.length);
       const good = ((stats.ok ?? 0) / total) * 100, bad = ((stats.error ?? 0) / total) * 100;
-      return <><span className="meter" title={`${stats.ok ?? 0} filled${stats.error ? `, ${stats.error} failed` : ""}${stats.skipped ? `, ${stats.skipped} skipped` : ""}`}><i style={{ width: `${good}%` }} /><u style={{ width: `${bad}%` }} /></span>{Math.round(good)}%<span className="hcost">{paid}</span></>;
+      return <><span className="meter" title={`${stats.ok ?? 0} filled${stats.error ? `, ${stats.error} failed` : ""}${stats.skipped ? `, ${stats.skipped} skipped` : ""}`}><i style={{ width: `${good}%` }} /><u style={{ width: `${bad}%` }} /></span>{Math.round(good)}%<span className="hcost" title={creditList(stats.credits, data.summary.credit_names).join(", ") || undefined}>{paid}</span></>;
     };
     const cols: Column<Row, Summary>[] = [
       {
@@ -368,9 +368,10 @@ export function Grid(props: {
       const judge = isJudge(step);
       const stats = step.stats || {};
       const cost = stats.cost_usd || 0;
+      const spent = spentText(cost, stats.credits, cost < 1 ? 4 : 2);
       cols.push({
         key: step.name, name: label(step.name), width: judge || answers[step.name] ? 156 : step.type === "check" || step.type === "verify" ? 150 : step.type === "fetch" ? 220 : step.type === "ai" || step.type === "written" ? 300 : 250,
-        renderHeaderCell: header(step.name, label(step.name), kindOfStep(step)[0], data.summary.mode === "list" ? "Not run yet" : progress(stats, cost ? money(cost, cost < 1 ? 4 : 2) : live ? "" : (stats.cached || 0) > 0 && (stats.cached || 0) >= (stats.ok || 0) && PAID.has(step.type) ? "Remembered" : "Free"),
+        renderHeaderCell: header(step.name, label(step.name), kindOfStep(step)[0], data.summary.mode === "list" ? "Not run yet" : progress(stats, (step.type === "verify" ? spent.replace(/ credits?$/, " cr.") : spent) || (live ? "" : unspentText(step, stats))),
           { edit: editable.includes(step.name), fields: live ? 0 : stepFields[step.name]?.length || 0, open: fieldsOpen.includes(step.name) }),
         renderCell: ({ row }) => <StepCell step={step} cell={row.cells[step.name]} edited={step.name === data.edit_column ? row.edited : null} live={live} tags={!!answers[step.name]} passed={step.type === "check" && oneLine(row.cells[checkSource(step) || ""]?.value || "") === oneLine(row.cells[step.name]?.value || "")} />,
         renderSummaryCell: () => {
@@ -379,7 +380,7 @@ export function Grid(props: {
             return <span className="sum"><b>{v.filter((x) => x === "pass").length}</b> pass, {v.filter((x) => x === "fail").length} fail</span>;
           }
           if (data.summary.mode === "list") return null;
-          return <span className="sum">{(cost > 0 || !live) && <b>{cost ? money(cost, cost < 1 ? 4 : 2) : "Free"}</b>} {(stats.ok ?? 0).toLocaleString()} filled</span>;
+          return <span className="sum">{(spent || !live) && <b title={creditList(stats.credits, data.summary.credit_names).join(", ") || undefined}>{spent || unspentText(step, stats)}</b>} {(stats.ok ?? 0).toLocaleString()} filled</span>;
         },
       });
       // What else the step returned (a contact's title, the reason beside a yes or no), each as its own column.
@@ -550,7 +551,7 @@ const YES = <CheckIcon weight="bold" />, NO = <XIcon weight="bold" />;
 function StepCell({ step, cell, edited, live, tags, passed }: { step: Step; cell: Cell | undefined; edited: string | null; live?: boolean; tags: boolean; passed: boolean }) {
   if (!cell) return live ? <div className="cv"><span className="pending" /></div> : null;
   const value = cell.value?.trim() || "";
-  const cost = cell.cost ? money(cell.cost) : "";
+  const cost = spentText(cell.cost, cell.credits);
   let inner: React.ReactNode;
   let by: string | undefined;
   if (cell.status === "error") {

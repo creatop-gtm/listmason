@@ -39,12 +39,12 @@ ENV_DIR = "LISTMASON_PROVIDERS"
 
 PROVIDER_KEYS = {
     "name", "kinds", "site", "docs", "tested", "base_url", "key_env", "headers", "rate_per_second",
-    "max_workers", "default_workers", "cost_per_hit", "pricing", "billing", "found", "found_is", "error", "actions",
+    "max_workers", "default_workers", "cost_per_hit", "credits_per_hit", "pricing", "billing", "found", "found_is", "error", "actions",
     "notes", "miss_error",
 }
 ACTION_KEYS = {
     "doc", "method", "path", "inputs", "optional", "clean", "json", "params", "found", "found_is",
-    "value", "fields", "cost_per_hit", "tested", "notes", "error", "poll", "then", "verdicts", "unwrap", "job",
+    "value", "fields", "cost_per_hit", "credits_per_hit", "tested", "notes", "error", "poll", "then", "verdicts", "unwrap", "job",
     "miss_error",
 }
 POLL_KEYS = {"id", "path", "method", "json", "params", "status", "pending", "pending_error", "every", "max_wait",
@@ -196,7 +196,7 @@ def problems(provider: dict) -> list[str]:
     headers = provider.get("headers", {})
     if not isinstance(headers, dict):
         out.append(f"{label}: headers must be a table")
-    for key in ("rate_per_second", "cost_per_hit"):
+    for key in ("rate_per_second", "cost_per_hit", "credits_per_hit"):
         v = provider.get(key)
         if v is not None and (isinstance(v, bool) or not isinstance(v, (int, float)) or v < 0):
             out.append(f"{label}: {key} must be a number, 0 or more")
@@ -424,6 +424,7 @@ pacer = _Pacer()
 
 def summary(provider: dict) -> dict:
     """What `listmason providers` prints for one provider."""
+    from listmason import credits
     acts = provider.get("actions") or {}
     return {
         "name": provider.get("name"),
@@ -433,14 +434,17 @@ def summary(provider: dict) -> dict:
         "docs": provider.get("docs"),
         "tested": provider.get("tested") or "",
         "key_env": provider.get("key_env"),
-        "billing": provider.get("billing", ""),
+        # The shipped files still say how to put credits in dollars, which is no longer done, and an edit
+        # to one drops its remembered answers.
+        "billing": re.sub(r" ?Set cost_per_hit to what .*$", "", provider.get("billing", "")),
         "pricing": provider.get("pricing", "credits"),
-        "cost_per_hit": provider.get("cost_per_hit", 0.0),
+        "cost_per_hit": 0.0 if credits.by_credit(provider) else provider.get("cost_per_hit", 0.0),
         "actions": {
             n: {"doc": a.get("doc", ""), "inputs": a.get("inputs", []), "optional": a.get("optional", []),
                 "outputs": (["value"] if "value" in a else []) + list((a.get("fields") or {}).keys()),
                 "fields": list((a.get("fields") or {}).keys()),
                 "job": a.get("job", ""),
+                "credits": credits.number(credits.per_find(provider, n)),
                 "tested": a.get("tested", provider.get("tested") or "")}
             for n, a in acts.items()
         },
@@ -460,8 +464,8 @@ docs = "https://"
 base_url = "https://api.example.com/v1"
 key_env = "{key_env}"
 headers = {{ Authorization = "Bearer {{{{key}}}}" }}
-cost_per_hit = 0.0
-pricing = "credits"
+pricing = "credits"     # or plan (monthly, nothing per call), or free
+credits_per_hit = 1     # an action can have its own
 billing = "How the provider charges, in one sentence."
 # found = "found"       # if a miss comes back as a 200: the path that says whether it found anything
 

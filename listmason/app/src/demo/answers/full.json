@@ -7,21 +7,17 @@
  "sample": {
   "run": "20261221-181440-sample",
   "rows": 5,
-  "cost_usd": 0.0136,
+  "cost_usd": 0.0091,
   "started": "2026-12-21T18:14:40+00:00",
   "approved": 0,
   "rejected": 0
  },
- "projected_usd": 0.0435,
+ "projected_usd": 0.0291,
  "verdict": null,
  "ready": true,
  "reason": "",
  "job": null,
  "split": [
-  {
-   "name": "work_email",
-   "usd": 0.0144
-  },
   {
    "name": "opener",
    "usd": 0.0134
@@ -33,6 +29,53 @@
   {
    "name": "good_fit",
    "usd": 0.0051
+  }
+ ],
+ "credits": [
+  {
+   "provider": "debounce",
+   "name": "DeBounce",
+   "expected": 9.6,
+   "default": 50,
+   "limit": 50,
+   "own": false,
+   "low": false,
+   "columns": [
+    {
+     "name": "work_email",
+     "each": 4
+    }
+   ]
+  },
+  {
+   "provider": "icypeas",
+   "name": "Icypeas",
+   "expected": 0,
+   "default": 10,
+   "limit": 10,
+   "own": false,
+   "low": false,
+   "columns": [
+    {
+     "name": "work_email",
+     "each": 1
+    }
+   ]
+  },
+  {
+   "provider": "hunter",
+   "name": "Hunter",
+   "expected": 3.2,
+   "default": 14,
+   "limit": 14,
+   "own": false,
+   "low": false,
+   "columns": [
+    {
+     "name": "work_email",
+     "each": 1
+    }
+   ]
   }
  ]
 }
